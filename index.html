@@ -1,1 +1,320 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Meme Radar analyzes Solana memecoins using market data, liquidity, volume and trading activity.">
+  <meta name="theme-color" content="#0b1020">
+  <title>Meme Radar — Solana Token Scanner</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: #131c30;
+      --border: #283650;
+      --text: #edf3ff;
+      --muted: #9eacc5;
+      --green: #48e0a4;
+      --blue: #7398ff;
+      --red: #ff7f8b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+    }
+    header {
+      padding: 24px 5%;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .logo { font-size: 25px; font-weight: 800; }
+    .logo span { color: var(--green); }
+    .tag {
+      color: var(--green);
+      border: 1px solid #276b57;
+      padding: 7px 11px;
+      border-radius: 20px;
+      font-size: 12px;
+    }
+    main { max-width: 1200px; margin: auto; padding: 30px 5%; }
+    h1 { font-size: clamp(30px, 5vw, 48px); margin: 0 0 12px; }
+    h1 span { color: var(--green); }
+    p { color: var(--muted); line-height: 1.6; }
+    .notice {
+      background: #192640;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px;
+      margin: 22px 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 22px 0;
+    }
+    input {
+      flex: 1;
+      min-width: 220px;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 13px;
+      border-radius: 9px;
+      outline: none;
+    }
+    button {
+      background: var(--green);
+      color: #061a14;
+      border: 0;
+      border-radius: 9px;
+      padding: 13px 18px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .6; cursor: wait; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin: 24px 0;
+    }
+    .stat, .token, .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 18px;
+    }
+    .stat small { color: var(--muted); }
+    .stat strong { display: block; margin-top: 9px; font-size: 24px; }
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 30px 0 16px;
+    }
+    .section-title h2 { margin: 0; font-size: 21px; }
+    #status { color: var(--muted); font-size: 13px; }
+    .token-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .token-head { display: flex; justify-content: space-between; gap: 10px; }
+    .token-name { font-weight: 800; font-size: 17px; overflow-wrap: anywhere; }
+    .symbol { color: var(--green); font-size: 12px; margin-top: 5px; }
+    .token-price { font-size: 22px; font-weight: 700; margin: 18px 0; }
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .metrics small { color: var(--muted); display: block; margin-bottom: 5px; }
+    .metrics strong { overflow-wrap: anywhere; }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+    .token a { display: inline-block; margin-top: 16px; color: var(--blue); text-decoration: none; }
+    .empty { color: var(--muted); padding: 24px 0; }
+    footer {
+      text-align: center;
+      padding: 28px 5%;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      margin-top: 45px;
+      font-size: 13px;
+    }
+    @media (max-width: 500px) {
+      header { padding: 18px 5%; }
+      main { padding-top: 24px; }
+      .controls button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">MEME <span>RADAR</span></div>
+    <div class="tag">SOLANA TOKEN SCANNER</div>
+  </header>
 
+  <main>
+    <h1>Find the signal.<br><span>Study the token.</span></h1>
+    <p>Explore Solana tokens and examine liquidity, trading volume, price activity and market behavior before making your own decisions.</p>
+
+    <div class="notice">
+      <strong>Important:</strong> Market statistics are not predictions. A token can lose most or all of its value. Data availability varies, and this first version does not verify creator identity or guarantee that a token is safe.
+    </div>
+
+    <div class="controls">
+      <input id="address" type="text" placeholder="Paste a Solana token address (mint)" autocomplete="off">
+      <button id="analyzeBtn" onclick="analyzeToken()">Analyze token</button>
+      <button id="refreshBtn" onclick="loadTokens()">Refresh feed</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><small>Tokens displayed</small><strong id="tokenCount">—</strong></div>
+      <div class="stat"><small>Combined 24h volume</small><strong id="totalVolume">—</strong></div>
+      <div class="stat"><small>Feed status</small><strong id="feedStatus">Loading</strong></div>
+    </div>
+
+    <div class="section-title">
+      <h2>Token analysis</h2>
+      <span id="analysisStatus">Enter an address above to begin.</span>
+    </div>
+    <div id="analysisResult"></div>
+
+    <div class="section-title">
+      <h2>Latest discovered tokens</h2>
+      <span id="status">Connecting to market data…</span>
+    </div>
+    <div id="tokenGrid" class="token-grid">
+      <div class="empty">Loading tokens…</div>
+    </div>
+  </main>
+
+  <footer>
+    Meme Radar is an independent research prototype. It does not provide financial advice or guarantee profits.
+  </footer>
+
+  <script>
+    const API_BASE = "/.netlify/functions";
+    const grid = document.getElementById("tokenGrid");
+    const statusEl = document.getElementById("status");
+
+    function money(value) {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return "N/A";
+      const n = Number(value);
+      if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+      if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
+      if (n >= 1e3) return "$" + (n / 1e3).toFixed(2) + "K";
+      return "$" + n.toFixed(n < 0.01 ? 8 : 2);
+    }
+
+    function price(value) {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return "N/A";
+      const n = Number(value);
+      return "$" + (n < 0.0001 ? n.toExponential(3) : n.toLocaleString("en-US", {
+        maximumFractionDigits: 8
+      }));
+    }
+
+    function safeText(value) {
+      return String(value ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function tokenCard(token) {
+      const change = Number(token.change24h);
+      const changeText = Number.isFinite(change) ? change.toFixed(2) + "%" : "N/A";
+      const changeClass = change > 0 ? "positive" : change < 0 ? "negative" : "";
+      const address = token.address || "";
+      return `
+        <article class="token">
+          <div class="token-head">
+            <div>
+              <div class="token-name">${safeText(token.name || "Unknown token")}</div>
+              <div class="symbol">${safeText(token.symbol || "UNKNOWN")}</div>
+            </div>
+            <span class="${changeClass}">${changeText}</span>
+          </div>
+          <div class="token-price">${price(token.priceUsd)}</div>
+          <div class="metrics">
+            <div><small>Liquidity</small><strong>${money(token.liquidity)}</strong></div>
+            <div><small>24h volume</small><strong>${money(token.volume24h)}</strong></div>
+            <div><small>24h buys</small><strong>${token.buys24h ?? "N/A"}</strong></div>
+            <div><small>24h sells</small><strong>${token.sells24h ?? "N/A"}</strong></div>
+          </div>
+          <a href="https://dexscreener.com/solana/${encodeURIComponent(address)}" target="_blank" rel="noopener noreferrer">View market ↗</a>
+          <button style="width:100%;margin-top:12px" onclick="useAddress('${safeText(address)}')">Analyze details</button>
+        </article>`;
+    }
+
+    function useAddress(address) {
+      document.getElementById("address").value = address;
+      analyzeToken();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function loadTokens() {
+      const button = document.getElementById("refreshBtn");
+      button.disabled = true;
+      statusEl.textContent = "Loading market data…";
+      grid.innerHTML = '<div class="empty">Fetching available Solana token data…</div>';
+      try {
+        const response = await fetch(API_BASE + "/latest-tokens");
+        if (!response.ok) throw new Error("Feed request failed (" + response.status + ")");
+        const data = await response.json();
+        if (!data.tokens || !data.tokens.length) {
+          throw new Error(data.message || "No tokens were returned by the data provider.");
+        }
+        grid.innerHTML = data.tokens.map(tokenCard).join("");
+        document.getElementById("tokenCount").textContent = data.tokens.length;
+        const volume = data.tokens.reduce((sum, token) => sum + (Number(token.volume24h) || 0), 0);
+        document.getElementById("totalVolume").textContent = money(volume);
+        document.getElementById("feedStatus").textContent = "Online";
+        statusEl.textContent = "Data provided by DexScreener; coverage may vary.";
+      } catch (error) {
+        grid.innerHTML = '<div class="empty">Could not load tokens. ' + safeText(error.message) + ' Check that the Netlify Functions have been deployed.</div>';
+        document.getElementById("feedStatus").textContent = "Unavailable";
+        document.getElementById("tokenCount").textContent = "—";
+        document.getElementById("totalVolume").textContent = "—";
+        statusEl.textContent = "Feed unavailable";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function analyzeToken() {
+      const address = document.getElementById("address").value.trim();
+      const result = document.getElementById("analysisResult");
+      const status = document.getElementById("analysisStatus");
+      if (!address) {
+        status.textContent = "Paste a token address first.";
+        return;
+      }
+      status.textContent = "Analyzing…";
+      result.innerHTML = "";
+      try {
+        const response = await fetch(API_BASE + "/token-info?address=" + encodeURIComponent(address));
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Analysis request failed.");
+        const t = data.token || data;
+        result.innerHTML = `
+          <div class="panel">
+            <h3>${safeText(t.name || "Token information")}</h3>
+            <p>Symbol: ${safeText(t.symbol || "N/A")}</p>
+            <div class="metrics">
+              <div><small>Price</small><strong>${price(t.priceUsd)}</strong></div>
+              <div><small>Liquidity</small><strong>${money(t.liquidity)}</strong></div>
+              <div><small>24h volume</small><strong>${money(t.volume24h)}</strong></div>
+              <div><small>24h price change</small><strong>${Number.isFinite(Number(t.change24h)) ? Number(t.change24h).toFixed(2) + "%" : "N/A"}</strong></div>
+              <div><small>24h buys</small><strong>${t.buys24h ?? "N/A"}</strong></div>
+              <div><small>24h sells</small><strong>${t.sells24h ?? "N/A"}</strong></div>
+            </div>
+            <p>These figures describe market activity only. Creator history, holder concentration and coordinated wallet behavior are not yet analyzed by this prototype.</p>
+            <a href="https://dexscreener.com/solana/${encodeURIComponent(address)}" target="_blank" rel="noopener noreferrer">Open market chart ↗</a>
+          </div>`;
+        status.textContent = "Analysis data received.";
+      } catch (error) {
+        result.innerHTML = '<div class="notice">Could not analyze this address: ' + safeText(error.message) + '</div>';
+        status.textContent = "Analysis unavailable.";
+      }
+    }
+
+    loadTokens();
+  </script>
+</body>
+</html>
+```

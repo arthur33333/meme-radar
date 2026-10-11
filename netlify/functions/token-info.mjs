@@ -1,8 +1,26 @@
 ```javascript
-export default async (request) => {
+exports.handler = async function (event) {
+  const headers = {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "public, max-age=30"
+  };
+
+  function json(data, statusCode = 200) {
+    return {
+      statusCode,
+      headers,
+      body: JSON.stringify(data)
+    };
+  }
+
   try {
-    const url = new URL(request.url);
-    const address = (url.searchParams.get("address") || "").trim();
+    if (event.httpMethod !== "GET") {
+      return json({ error: "Méthode non autorisée." }, 405);
+    }
+
+    const address = (
+      event.queryStringParameters?.address || ""
+    ).trim();
 
     if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
       return json({ error: "Adresse Solana invalide." }, 400);
@@ -15,7 +33,9 @@ export default async (request) => {
     const response = await fetch(apiUrl);
 
     if (!response.ok) {
-      return json({ error: "Impossible de récupérer les données du token." }, 502);
+      return json({
+        error: "Impossible de récupérer les données de DexScreener."
+      }, 502);
     }
 
     const pairs = await response.json();
@@ -53,20 +73,10 @@ export default async (request) => {
 
     return json({ token, source: "DexScreener" });
   } catch (error) {
-    return json(
-      { error: "Erreur inattendue lors de l'analyse du token." },
-      500
-    );
+    return json({
+      error: "Erreur inattendue lors de l'analyse du token.",
+      details: error.message
+    }, 500);
   }
 };
-
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=30"
-    }
-  });
-}
 ```

@@ -1,6 +1,6 @@
 const HELIUS_RPC = "https://mainnet.helius-rpc.com/?api-key=";
 
-export const handler = async (request) => {
+export default async function (request) {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store"
@@ -24,7 +24,6 @@ export const handler = async (request) => {
   const url = new URL(request.url);
   const address = (url.searchParams.get("address") || "").trim();
 
-  // Vérification de base d'une adresse Solana.
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
     return json({
       error: "Adresse Solana invalide. Vérifie l'adresse du token."
@@ -59,27 +58,13 @@ export const handler = async (request) => {
   try {
     const [supplyResult, largestResult, accountResult] =
       await Promise.all([
-        rpc("getTokenSupply", [
-          address,
-          { commitment: "confirmed" }
-        ]),
-        rpc("getTokenLargestAccounts", [
-          address,
-          { commitment: "confirmed" }
-        ]),
-        rpc("getAccountInfo", [
-          address,
-          {
-            commitment: "confirmed",
-            encoding: "jsonParsed"
-          }
-        ])
+        rpc("getTokenSupply", [address, { commitment: "confirmed" }]),
+        rpc("getTokenLargestAccounts", [address, { commitment: "confirmed" }]),
+        rpc("getAccountInfo", [address, { commitment: "confirmed", encoding: "jsonParsed" }])
       ]);
 
     if (!supplyResult?.value || !largestResult?.value) {
-      return json({
-        error: "Les données du token sont indisponibles."
-      }, 404);
+      return json({ error: "Les données du token sont indisponibles." }, 404);
     }
 
     const supply = supplyResult.value;
@@ -88,7 +73,6 @@ export const handler = async (request) => {
 
     const accounts = (largestResult.value || []).map((item) => {
       const rawAmount = BigInt(item.amount || "0");
-
       const percentOfSupply = totalRaw > 0n
         ? Number((rawAmount * 1000000n) / totalRaw) / 10000
         : 0;
@@ -109,8 +93,7 @@ export const handler = async (request) => {
       ? Number((top20Raw * 1000000n) / totalRaw) / 10000
       : 0;
 
-    const mintInfo =
-      accountResult?.value?.data?.parsed?.info || null;
+    const mintInfo = accountResult?.value?.data?.parsed?.info || null;
 
     return json({
       success: true,
@@ -124,18 +107,14 @@ export const handler = async (request) => {
       authorities: {
         mintAuthority: mintInfo?.mintAuthority ?? null,
         freezeAuthority: mintInfo?.freezeAuthority ?? null,
-        status:
-          mintInfo === null
-            ? "Informations d'autorité non disponibles"
-            : "Informations récupérées"
+        status: mintInfo === null ? "Informations d'autorité non disponibles" : "Informations récupérées"
       },
       largestTokenAccounts: accounts,
       top20AccountsPercentOfSupply: top20Percent,
       warnings: [
         "Les 20 plus grands comptes ne correspondent pas nécessairement à 20 détenteurs différents.",
         "Des pools de liquidité et des comptes techniques peuvent figurer dans cette liste.",
-        "Le pourcentage cumulé des 20 comptes ne représente pas la concentration exacte des portefeuilles uniques.",
-        "Une autorité absente signifie qu'elle n'est pas indiquée dans les données retournées ; cela ne garantit pas l'absence de tous les risques."
+        "Le pourcentage cumulé des 20 comptes ne représente pas la concentration exacte des portefeuilles uniques."
       ]
     });
   } catch (error) {
@@ -144,4 +123,4 @@ export const handler = async (request) => {
       details: error.message
     }, 502);
   }
-};
+}

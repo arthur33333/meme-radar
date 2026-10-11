@@ -44,7 +44,7 @@ export default async (request) => {
       .sort(
         (a, b) =>
           Number(b.liquidity?.usd || 0) -
-          Number(a.liquidity?.usd || 0)
+          Number(b.liquidity?.usd || 0)
       )[0];
 
     if (!pair) {

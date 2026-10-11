@@ -430,14 +430,14 @@
 
     .card-buttons {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
     }
 
     .card-buttons .button {
       flex: 1;
-      padding: 9px 10px;
-      font-size: 12px;
+      padding: 8px 6px;
+      font-size: 11px;
     }
 
     .empty-state {
@@ -935,7 +935,7 @@
       window.open(url, "_blank", "noopener,noreferrer");
     }
 
-    // Achat direct sur la plateforme intégrant votre wallet et vos 0.5% de frais (feeBps=50)
+    // Achat direct sur la plateforme intégrant votre wallet et vos 0.5% de frais
     function buyOnPlatform(address) {
       if (!address) {
         alert("No token address available.");
@@ -1252,7 +1252,7 @@
       analyzeToken(false);
     }
 
-    // Gestionnaire global de clics
+    // Gestionnaire global de clics robuste
     document.addEventListener("click", function(event) {
       const buyBtn = event.target.closest(".feed-buy-btn");
       if (buyBtn) {

@@ -27,13 +27,17 @@ export const handler = async (event) => {
     const response = await fetch(apiUrl);
 
     if (!response.ok) {
-      return json({ error: "Impossible de récupérer les données du token." }, 502);
+      return json({
+        error: "Impossible de récupérer les données du token."
+      }, 502);
     }
 
     const pairs = await response.json();
 
     if (!Array.isArray(pairs) || pairs.length === 0) {
-      return json({ error: "Aucune paire trouvée pour ce token." }, 404);
+      return json({
+        error: "Aucune paire trouvée pour ce token."
+      }, 404);
     }
 
     const pair = pairs
@@ -45,7 +49,9 @@ export const handler = async (event) => {
       )[0];
 
     if (!pair) {
-      return json({ error: "Aucune paire Solana trouvée." }, 404);
+      return json({
+        error: "Aucune paire Solana trouvée."
+      }, 404);
     }
 
     return json({

@@ -10,38 +10,69 @@ export default async (request) => {
       );
     }
 
-    const HELIUS_API_KEY = process.env.HELIUS_API_KEY;
-    if (!HELIUS_API_KEY) {
+    if (!/^[1-9A-HJ-NP-Za-km-z]+$/.test(address)) {
       return json(
-        { error: "Helius API key is not configured on the server." },
-        500
+        { error: "The address contains invalid characters." },
+        400
       );
     }
 
-    const response = await fetch(
-      "https://mainnet.helius-rpc.com/?api-key=" + HELIUS_API_KEY,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: "my-id",
-          method: "getAsset",
-          params: { id: address }
-        })
-      }
-    );
+    const apiUrl =
+      "https://api.dexscreener.com/token-pairs/v1/solana/" +
+      encodeURIComponent(address);
+
+    const response = await fetch(apiUrl);
 
     if (!response.ok) {
-      throw new Error("Helius HTTP " + response.status);
+      return json(
+        { error: "The market data provider could not find this token." },
+        502
+      );
     }
 
-    const data = await response.json();
+    const pairs = await response.json();
 
-    return json({ result: data.result || null });
+    if (!Array.isArray(pairs) || pairs.length === 0) {
+      return json(
+        { error: "No market pair was found for this token." },
+        404
+      );
+    }
+
+    const pair = pairs
+      .filter((item) => item.chainId === "solana")
+      .sort(
+        (a, b) =>
+          Number(b.liquidity?.usd || 0) -
+          Number(a.liquidity?.usd || 0)
+      )[0];
+
+    if (!pair) {
+      return json(
+        { error: "No Solana market pair was found." },
+        404
+      );
+    }
+
+    const token = {
+      address: pair.baseToken?.address || address,
+      name: pair.baseToken?.name || "Unknown token",
+      symbol: pair.baseToken?.symbol || "UNKNOWN",
+      priceUsd: Number(pair.priceUsd || 0),
+      liquidity: Number(pair.liquidity?.usd || 0),
+      volume24h: Number(pair.volume?.h24 || 0),
+      change24h: Number(pair.priceChange?.h24 || 0),
+      buys24h: Number(pair.txns?.h24?.buys || 0),
+      sells24h: Number(pair.txns?.h24?.sells || 0),
+      pairAddress: pair.pairAddress || null,
+      pairCreatedAt: pair.pairCreatedAt || null,
+      dexId: pair.dexId || null
+    };
+
+    return json({ token, source: "DexScreener" });
   } catch (error) {
     return json(
-      { error: "An unexpected error occurred while fetching chain info." },
+      { error: "An unexpected error occurred while analyzing the token." },
       500
     );
   }

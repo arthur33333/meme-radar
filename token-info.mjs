@@ -1,4 +1,3 @@
-```javascript
 export default async (request) => {
   try {
     const url = new URL(request.url);
@@ -88,4 +87,3 @@ function json(data, status = 200) {
     }
   });
 }
-```

@@ -1,7 +1,6 @@
-```javascript
 const HELIUS_RPC = "https://mainnet.helius-rpc.com/?api-key=";
 
-export default async (request) => {
+export const handler = async (request) => {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store"
@@ -146,4 +145,3 @@ export default async (request) => {
     }, 502);
   }
 };
-```

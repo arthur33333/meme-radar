@@ -1,18 +1,15 @@
 const HELIUS_RPC = "https://mainnet.helius-rpc.com/?api-key=";
 
-exports.handler = async (event) => {
+export default async (request) => {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store"
   };
 
-  const json = (data, status = 200) => ({
-    statusCode: status,
-    headers,
-    body: JSON.stringify(data)
-  });
+  const json = (data, status = 200) =>
+    new Response(JSON.stringify(data), { status, headers });
 
-  if (event.httpMethod && event.httpMethod !== "GET") {
+  if (request.method !== "GET") {
     return json({ error: "Méthode non autorisée." }, 405);
   }
 
@@ -24,7 +21,8 @@ exports.handler = async (event) => {
     }, 500);
   }
 
-  const address = (event.queryStringParameters?.address || "").trim();
+  const address =
+    new URL(request.url).searchParams.get("address")?.trim() || "";
 
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
     return json({
@@ -33,16 +31,19 @@ exports.handler = async (event) => {
   }
 
   async function rpc(method, params) {
-    const response = await fetch(HELIUS_RPC + encodeURIComponent(apiKey), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: method,
-        method,
-        params
-      })
-    });
+    const response = await fetch(
+      HELIUS_RPC + encodeURIComponent(apiKey),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: method,
+          method,
+          params
+        })
+      }
+    );
 
     if (!response.ok) {
       throw new Error(`Helius a répondu avec le statut ${response.status}.`);
@@ -87,7 +88,7 @@ exports.handler = async (event) => {
     const totalRaw = BigInt(supply.amount || "0");
     const decimals = Number(supply.decimals || 0);
 
-    const accounts = (largestResult.value || []).map((item) => {
+    const accounts = largestResult.value.map((item) => {
       const rawAmount = BigInt(item.amount || "0");
 
       const percentOfSupply = totalRaw > 0n
@@ -101,7 +102,7 @@ exports.handler = async (event) => {
       };
     });
 
-    const top20Raw = (largestResult.value || []).reduce(
+    const top20Raw = largestResult.value.reduce(
       (sum, item) => sum + BigInt(item.amount || "0"),
       0n
     );
@@ -125,10 +126,9 @@ exports.handler = async (event) => {
       authorities: {
         mintAuthority: mintInfo?.mintAuthority ?? null,
         freezeAuthority: mintInfo?.freezeAuthority ?? null,
-        status:
-          mintInfo === null
-            ? "Informations d'autorité non disponibles"
-            : "Informations récupérées"
+        status: mintInfo
+          ? "Informations récupérées"
+          : "Informations d'autorité non disponibles"
       },
       largestTokenAccounts: accounts,
       top20AccountsPercentOfSupply: top20Percent,
@@ -136,7 +136,7 @@ exports.handler = async (event) => {
         "Les 20 plus grands comptes ne correspondent pas nécessairement à 20 détenteurs différents.",
         "Des pools de liquidité et des comptes techniques peuvent figurer dans cette liste.",
         "Le pourcentage cumulé des 20 comptes ne représente pas la concentration exacte des portefeuilles uniques.",
-        "Une autorité absente signifie qu'elle n'est pas indiquée dans les données retournées ; cela ne garantit pas l'absence de tous les risques."
+        "Une autorité absente des données retournées ne garantit pas l'absence de tous les risques."
       ]
     });
   } catch (error) {

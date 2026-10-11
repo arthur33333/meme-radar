@@ -17,9 +17,7 @@ export default async (request) => {
       );
     }
 
-    const apiUrl =
-      "https://api.dexscreener.com/token-pairs/v1/solana/" +
-      encodeURIComponent(address);
+    const apiUrl = "https://api.dexscreener.com/token-pairs/v1/solana/" + encodeURIComponent(address);
 
     const response = await fetch(apiUrl);
 

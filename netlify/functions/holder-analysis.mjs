@@ -1,6 +1,6 @@
 const HELIUS_RPC = "https://mainnet.helius-rpc.com/?api-key=";
 
-export const handler = async (event) => {
+exports.handler = async function (event) {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store"
@@ -30,7 +30,7 @@ export const handler = async (event) => {
 
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
     return json({
-      error: "Adresse Solana invalide."
+      error: "Adresse Solana invalide. Vérifie l'adresse du token."
     }, 400);
   }
 
@@ -39,7 +39,9 @@ export const handler = async (event) => {
       HELIUS_RPC + encodeURIComponent(apiKey),
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json"
+        },
         body: JSON.stringify({
           jsonrpc: "2.0",
           id: method,
@@ -56,7 +58,9 @@ export const handler = async (event) => {
     const data = await response.json();
 
     if (data.error) {
-      throw new Error(data.error.message || "Erreur RPC Helius.");
+      throw new Error(
+        data.error.message || "Erreur RPC Helius."
+      );
     }
 
     return data.result;
@@ -100,7 +104,8 @@ export const handler = async (event) => {
 
       return {
         address: item.address,
-        amount: item.uiAmountString ?? String(item.uiAmount ?? 0),
+        amount:
+          item.uiAmountString ?? String(item.uiAmount ?? 0),
         percentOfSupply
       };
     });
@@ -122,10 +127,12 @@ export const handler = async (event) => {
       address,
       source: "Helius / Solana RPC",
       updatedAt: new Date().toISOString(),
+
       supply: {
         total: supply.uiAmountString,
         decimals: Number(supply.decimals || 0)
       },
+
       authorities: {
         mintAuthority: mintInfo?.mintAuthority ?? null,
         freezeAuthority: mintInfo?.freezeAuthority ?? null,
@@ -133,12 +140,15 @@ export const handler = async (event) => {
           ? "Informations récupérées"
           : "Informations non disponibles"
       },
+
       largestTokenAccounts: accounts,
       top20AccountsPercentOfSupply: top20Percent,
+
       warnings: [
         "Les 20 plus grands comptes ne représentent pas nécessairement 20 propriétaires distincts.",
         "Des pools de liquidité et des comptes techniques peuvent apparaître dans cette liste.",
-        "La concentration des comptes ne permet pas de confirmer l'identité de leurs propriétaires."
+        "La concentration des comptes ne permet pas de confirmer l'identité de leurs propriétaires.",
+        "Une autorité absente des données retournées ne garantit pas l'absence de tous les risques."
       ]
     });
   } catch (error) {

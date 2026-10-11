@@ -1,9 +1,8 @@
-
 ```javascript
 export const handler = async () => {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "public, max-age=30"
+    "Cache-Control": "public, max-age=20"
   };
 
   const json = (data, statusCode = 200) => ({
@@ -12,90 +11,112 @@ export const handler = async () => {
     body: JSON.stringify(data)
   });
 
-  try {
-    // 1. Retrieve the latest token profiles from DexScreener.
-    const response = await fetch(
-      "https://api.dexscreener.com/token-profiles/latest/v1"
-    );
+  const getJson = async (url) => {
+    const response = await fetch(url, {
+      headers: { "Accept": "application/json" }
+    });
 
     if (!response.ok) {
+      throw new Error(`DexScreener HTTP ${response.status}: ${url}`);
+    }
+
+    return response.json();
+  };
+
+  try {
+    // Try the latest token profiles first.
+    let profiles = [];
+    let discoveryErrors = [];
+
+    const discoveryUrls = [
+      "https://api.dexscreener.com/token-profiles/latest/v1",
+      "https://api.dexscreener.com/token-boosts/latest/v1"
+    ];
+
+    for (const url of discoveryUrls) {
+      try {
+        const data = await getJson(url);
+
+        if (Array.isArray(data)) {
+          profiles = data;
+          if (profiles.length > 0) break;
+        }
+      } catch (error) {
+        discoveryErrors.push(error.message);
+      }
+    }
+
+    if (profiles.length === 0) {
       return json({
-        error: "DexScreener could not provide the latest token profiles.",
-        upstreamStatus: response.status
+        error: "DexScreener did not return any token profiles.",
+        details: discoveryErrors
       }, 502);
     }
 
-    const profiles = await response.json();
-
-    if (!Array.isArray(profiles)) {
-      return json({
-        error: "Unexpected response from DexScreener."
-      }, 502);
-    }
-
-    // 2. Keep Solana profiles with a valid token address.
+    // Keep unique Solana token addresses.
     const seen = new Set();
 
-    const solanaProfiles = profiles.filter((profile) => {
-      const address = profile.tokenAddress || "";
+    const addresses = profiles
+      .filter((profile) => {
+        const address = profile.tokenAddress || "";
 
-      if (
-        profile.chainId !== "solana" ||
-        !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address) ||
-        seen.has(address)
-      ) {
-        return false;
+        if (
+          profile.chainId !== "solana" ||
+          !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address) ||
+          seen.has(address)
+        ) {
+          return false;
+        }
+
+        seen.add(address);
+        return true;
+      })
+      .slice(0, 30)
+      .map((profile) => profile.tokenAddress);
+
+    if (addresses.length === 0) {
+      return json({
+        tokens: [],
+        count: 0,
+        source: "DexScreener",
+        message: "No Solana token addresses were returned."
+      });
+    }
+
+    // Fetch market data for up to 30 tokens in one request.
+    const url =
+      "https://api.dexscreener.com/tokens/v1/solana/" +
+      addresses.map(encodeURIComponent).join(",");
+
+    const pairs = await getJson(url);
+
+    if (!Array.isArray(pairs)) {
+      return json({
+        error: "Unexpected market-data response from DexScreener."
+      }, 502);
+    }
+
+    // Choose the highest-liquidity pair for each token.
+    const bestPairs = new Map();
+
+    for (const pair of pairs) {
+      if (pair.chainId !== "solana" || !pair.baseToken?.address) {
+        continue;
       }
 
-      seen.add(address);
-      return true;
-    }).slice(0, 12);
+      const address = pair.baseToken.address;
+      const previous = bestPairs.get(address);
 
-    // 3. Fetch market pairs for each token.
-    const results = await Promise.all(
-      solanaProfiles.map(async (profile) => {
-        try {
-          const pairResponse = await fetch(
-            "https://api.dexscreener.com/token-pairs/v1/solana/" +
-            encodeURIComponent(profile.tokenAddress)
-          );
+      if (
+        !previous ||
+        Number(pair.liquidity?.usd || 0) >
+          Number(previous.liquidity?.usd || 0)
+      ) {
+        bestPairs.set(address, pair);
+      }
+    }
 
-          if (!pairResponse.ok) return null;
-
-          const pairs = await pairResponse.json();
-
-          if (!Array.isArray(pairs)) return null;
-
-          // Choose the pair with the greatest reported USD liquidity.
-          const pair = pairs
-            .filter((item) => item.chainId === "solana")
-            .sort(
-              (a, b) =>
-                Number(b.liquidity?.usd || 0) -
-                Number(a.liquidity?.usd || 0)
-            )[0];
-
-          if (!pair) return null;
-
-          return {
-            ...pair,
-            baseToken: {
-              ...pair.baseToken,
-              address:
-                pair.baseToken?.address || profile.tokenAddress
-            },
-            pairCreatedAt: pair.pairCreatedAt || null
-          };
-        } catch {
-          // A failed token lookup should not break the entire feed.
-          return null;
-        }
-      })
-    );
-
-    // 4. Return the pairs in the format expected by the feed cards.
-    const tokens = results
-      .filter(Boolean)
+    const tokens = Array.from(bestPairs.values())
       .sort(
         (a, b) =>
           Number(b.pairCreatedAt || 0) -
@@ -110,8 +131,8 @@ export const handler = async () => {
   } catch (error) {
     return json({
       error: "Unable to load the latest Solana tokens.",
-      details: error.message
-    }, 500);
+      details: error.message || "Unknown error"
+    }, 502);
   }
 };
 ```

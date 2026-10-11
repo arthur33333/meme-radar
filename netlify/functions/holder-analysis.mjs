@@ -1,15 +1,18 @@
 const HELIUS_RPC = "https://mainnet.helius-rpc.com/?api-key=";
 
-export default async (request) => {
+export const handler = async (event) => {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store"
   };
 
-  const json = (data, status = 200) =>
-    new Response(JSON.stringify(data), { status, headers });
+  const json = (data, statusCode = 200) => ({
+    statusCode,
+    headers,
+    body: JSON.stringify(data)
+  });
 
-  if (request.method !== "GET") {
+  if (event.httpMethod && event.httpMethod !== "GET") {
     return json({ error: "Méthode non autorisée." }, 405);
   }
 
@@ -21,12 +24,13 @@ export default async (request) => {
     }, 500);
   }
 
-  const address =
-    new URL(request.url).searchParams.get("address")?.trim() || "";
+  const address = (
+    event.queryStringParameters?.address || ""
+  ).trim();
 
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
     return json({
-      error: "Adresse Solana invalide. Vérifie l'adresse du token."
+      error: "Adresse Solana invalide."
     }, 400);
   }
 
@@ -46,7 +50,7 @@ export default async (request) => {
     );
 
     if (!response.ok) {
-      throw new Error(`Helius a répondu avec le statut ${response.status}.`);
+      throw new Error(`Helius HTTP ${response.status}`);
     }
 
     const data = await response.json();
@@ -86,7 +90,6 @@ export default async (request) => {
 
     const supply = supplyResult.value;
     const totalRaw = BigInt(supply.amount || "0");
-    const decimals = Number(supply.decimals || 0);
 
     const accounts = largestResult.value.map((item) => {
       const rawAmount = BigInt(item.amount || "0");
@@ -121,22 +124,21 @@ export default async (request) => {
       updatedAt: new Date().toISOString(),
       supply: {
         total: supply.uiAmountString,
-        decimals
+        decimals: Number(supply.decimals || 0)
       },
       authorities: {
         mintAuthority: mintInfo?.mintAuthority ?? null,
         freezeAuthority: mintInfo?.freezeAuthority ?? null,
         status: mintInfo
           ? "Informations récupérées"
-          : "Informations d'autorité non disponibles"
+          : "Informations non disponibles"
       },
       largestTokenAccounts: accounts,
       top20AccountsPercentOfSupply: top20Percent,
       warnings: [
-        "Les 20 plus grands comptes ne correspondent pas nécessairement à 20 détenteurs différents.",
-        "Des pools de liquidité et des comptes techniques peuvent figurer dans cette liste.",
-        "Le pourcentage cumulé des 20 comptes ne représente pas la concentration exacte des portefeuilles uniques.",
-        "Une autorité absente des données retournées ne garantit pas l'absence de tous les risques."
+        "Les 20 plus grands comptes ne représentent pas nécessairement 20 propriétaires distincts.",
+        "Des pools de liquidité et des comptes techniques peuvent apparaître dans cette liste.",
+        "La concentration des comptes ne permet pas de confirmer l'identité de leurs propriétaires."
       ]
     });
   } catch (error) {

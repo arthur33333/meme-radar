@@ -1,4 +1,3 @@
-```javascript
 export const handler = async () => {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
@@ -142,4 +141,3 @@ export const handler = async () => {
     }, 502);
   }
 };
-```

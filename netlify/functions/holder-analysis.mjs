@@ -1,15 +1,18 @@
 const HELIUS_RPC = "https://mainnet.helius-rpc.com/?api-key=";
 
-export default async function (request) {
+exports.handler = async (event) => {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store"
   };
 
-  const json = (data, status = 200) =>
-    new Response(JSON.stringify(data), { status, headers });
+  const json = (data, status = 200) => ({
+    statusCode: status,
+    headers,
+    body: JSON.stringify(data)
+  });
 
-  if (request.method !== "GET") {
+  if (event.httpMethod && event.httpMethod !== "GET") {
     return json({ error: "Méthode non autorisée." }, 405);
   }
 
@@ -21,8 +24,8 @@ export default async function (request) {
     }, 500);
   }
 
-  const url = new URL(request.url);
-  const address = (url.searchParams.get("address") || "").trim();
+  // Récupération des query params compatible Netlify (event.queryStringParameters)
+  const address = (event.queryStringParameters?.address || "").trim();
 
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
     return json({
@@ -58,13 +61,27 @@ export default async function (request) {
   try {
     const [supplyResult, largestResult, accountResult] =
       await Promise.all([
-        rpc("getTokenSupply", [address, { commitment: "confirmed" }]),
-        rpc("getTokenLargestAccounts", [address, { commitment: "confirmed" }]),
-        rpc("getAccountInfo", [address, { commitment: "confirmed", encoding: "jsonParsed" }])
+        rpc("getTokenSupply", [
+          address,
+          { commitment: "confirmed" }
+        ]),
+        rpc("getTokenLargestAccounts", [
+          address,
+          { commitment: "confirmed" }
+        ]),
+        rpc("getAccountInfo", [
+          address,
+          {
+            commitment: "confirmed",
+            encoding: "jsonParsed"
+          }
+        ])
       ]);
 
     if (!supplyResult?.value || !largestResult?.value) {
-      return json({ error: "Les données du token sont indisponibles." }, 404);
+      return json({
+        error: "Les données du token sont indisponibles."
+      }, 404);
     }
 
     const supply = supplyResult.value;
@@ -73,6 +90,7 @@ export default async function (request) {
 
     const accounts = (largestResult.value || []).map((item) => {
       const rawAmount = BigInt(item.amount || "0");
+
       const percentOfSupply = totalRaw > 0n
         ? Number((rawAmount * 1000000n) / totalRaw) / 10000
         : 0;
@@ -93,7 +111,8 @@ export default async function (request) {
       ? Number((top20Raw * 1000000n) / totalRaw) / 10000
       : 0;
 
-    const mintInfo = accountResult?.value?.data?.parsed?.info || null;
+    const mintInfo =
+      accountResult?.value?.data?.parsed?.info || null;
 
     return json({
       success: true,
@@ -107,14 +126,18 @@ export default async function (request) {
       authorities: {
         mintAuthority: mintInfo?.mintAuthority ?? null,
         freezeAuthority: mintInfo?.freezeAuthority ?? null,
-        status: mintInfo === null ? "Informations d'autorité non disponibles" : "Informations récupérées"
+        status:
+          mintInfo === null
+            ? "Informations d'autorité non disponibles"
+            : "Informations récupérées"
       },
       largestTokenAccounts: accounts,
       top20AccountsPercentOfSupply: top20Percent,
       warnings: [
         "Les 20 plus grands comptes ne correspondent pas nécessairement à 20 détenteurs différents.",
         "Des pools de liquidité et des comptes techniques peuvent figurer dans cette liste.",
-        "Le pourcentage cumulé des 20 comptes ne représente pas la concentration exacte des portefeuilles uniques."
+        "Le pourcentage cumulé des 20 comptes ne représente pas la concentration exacte des portefeuilles uniques.",
+        "Une autorité absente signifie qu'elle n'est pas indiquée dans les données retournées ; cela ne garantit pas l'absence de tous les risques."
       ]
     });
   } catch (error) {
@@ -123,4 +146,4 @@ export default async function (request) {
       details: error.message
     }, 502);
   }
-}
+};

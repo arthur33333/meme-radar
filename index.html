@@ -124,12 +124,6 @@
       border-color: var(--green);
     }
 
-    .button-blue {
-      background: var(--blue);
-      color: #0b1020;
-      border-color: var(--blue);
-    }
-
     .button-buy {
       background: var(--green);
       color: #071a16;
@@ -212,30 +206,6 @@
     }
 
     .section-heading h2 { margin: 0; }
-
-    .search-row {
-      display: flex;
-      gap: 10px;
-      margin-top: 16px;
-    }
-
-    input {
-      width: 100%;
-      min-width: 0;
-      padding: 13px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: #0c1426;
-      color: var(--text);
-      outline: none;
-    }
-
-    input:focus {
-      border-color: var(--blue);
-      box-shadow: 0 0 0 3px rgba(131,164,255,.12);
-    }
-
-    .search-row input { flex: 1; }
 
     .message {
       border-radius: 10px;
@@ -516,7 +486,7 @@
 
     const API_BASE = "/.netlify/functions";
 
-    // Votre adresse Solana et commission configurée (50 bps = 0.5%)
+    // Votre adresse Solana configurée pour recevoir les 0.5% de frais (50 bps)
     const MY_SOLANA_WALLET = "9Pivwa8TjQwAKCMdyMK4Yakfn9yGTvNqQ1M8if4Xp1wW";
 
     const FEED_REFRESH_INTERVAL = 60000;
@@ -739,7 +709,7 @@
       return change >= 0 ? "change-up" : "change-down";
     }
 
-    // Achat direct sur la plateforme intégrant votre wallet et vos 0.5% de frais (feeBps=50)
+    // Redirection directe vers Jupiter avec votre wallet et vos 0.5% de frais (feeBps=50)
     function buyOnPlatform(address) {
       if (!address) {
         alert("No token address available.");
@@ -830,7 +800,7 @@
       }).join("");
     }
 
-    // Gestionnaire global de clics pour le bouton Buy
+    // Gestionnaire de clic instantané sur le bouton Buy
     document.addEventListener("click", function(event) {
       const buyBtn = event.target.closest(".feed-buy-btn");
       if (buyBtn) {

@@ -256,6 +256,21 @@
       gap: 10px;
     }
 
+    .token-header-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .token-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--panel2);
+      flex-shrink: 0;
+    }
+
     .token-name {
       font-size: 16px;
       font-weight: 850;
@@ -634,6 +649,15 @@
       const h24 = txns.h24 || txns["24h"] || {};
       const buys = firstValue(h24.buys, pair.buys, pair.buyCount, 0);
       const sells = firstValue(h24.sells, pair.sells, pair.sellCount, 0);
+      const info = pair.info || {};
+
+      // Récupération de l'image/logo du token (depuis DexScreener info ou icônes par défaut)
+      const imageUrl = firstValue(
+        info.imageUrl,
+        base.logoURI,
+        pair.imageUrl,
+        `https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/${firstValue(base.address, '')}/logo.png`
+      );
 
       return {
         raw: pair,
@@ -658,6 +682,7 @@
         sells: asNumber(sells),
         pairCreatedAt: firstValue(pair.pairCreatedAt, pair.createdAt, 0),
         url: firstValue(pair.url, pair.dexUrl, ""),
+        imageUrl: imageUrl,
         marketCap: asNumber(firstValue(
           pair.marketCap, pair.fdv, pair.fullyDilutedValuation, 0
         ))
@@ -751,10 +776,13 @@
         return `
           <article class="token-card">
             <div class="token-card-top">
-              <div>
-                <div class="token-name">${escapeHTML(token.name)}</div>
-                <div class="token-symbol-small">
-                  ${escapeHTML(token.symbol)} · ${escapeHTML(token.dexId)}
+              <div class="token-header-info">
+                <img class="token-logo" src="${escapeHTML(token.imageUrl)}" alt="${escapeHTML(token.symbol)}" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'36\' height=\'36\'><circle cx=\'18\' cy=\'18\' r=\'18\' fill=\'%23192640\'/><text x=\'50%%\' y=\'50%%\' dominant-baseline=\'central\' text-anchor=\'middle\' fill=\'%239eacc5\' font-size=\'12\'>?</text></svg>'">
+                <div>
+                  <div class="token-name">${escapeHTML(token.name)}</div>
+                  <div class="token-symbol-small">
+                    ${escapeHTML(token.symbol)} · ${escapeHTML(token.dexId)}
+                  </div>
                 </div>
               </div>
               <span class="change-badge ${changeClass(token.change24h)}">

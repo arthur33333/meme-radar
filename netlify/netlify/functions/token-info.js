@@ -1,96 +1,73 @@
-exports.handler = async function(event, context) {
+```javascript
+exports.handler = async function (event) {
+  const headers = {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "public, max-age=30"
+  };
+
+  const json = (data, statusCode = 200) => ({
+    statusCode,
+    headers,
+    body: JSON.stringify(data)
+  });
+
   try {
-    const response = await fetch(
-      "https://api.dexscreener.com/token-profiles/latest/v1"
-    );
+    const address = (event.queryStringParameters?.address || "").trim();
+
+    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
+      return json({ error: "Adresse Solana invalide." }, 400);
+    }
+
+    const apiUrl =
+      "https://api.dexscreener.com/token-pairs/v1/solana/" +
+      encodeURIComponent(address);
+
+    const response = await fetch(apiUrl);
 
     if (!response.ok) {
-      return send({ error: "DexScreener returned HTTP " + response.status }, 502);
+      return json({ error: "Erreur lors de la récupération des données." }, 502);
     }
 
-    const profiles = await response.json();
+    const pairs = await response.json();
 
-    if (!Array.isArray(profiles)) {
-      return send({ error: "Unexpected response from DexScreener" }, 502);
+    if (!Array.isArray(pairs) || pairs.length === 0) {
+      return json({ error: "Aucune paire trouvée pour ce token." }, 404);
     }
 
-    const addresses = [
-      ...new Set(
-        profiles
-          .filter((item) => item.chainId === "solana" && item.tokenAddress)
-          .map((item) => item.tokenAddress)
-      )
-    ].slice(0, 10);
+    const pair = pairs
+      .filter((item) => item.chainId === "solana")
+      .sort(
+        (a, b) =>
+          Number(b.liquidity?.usd || 0) -
+          Number(a.liquidity?.usd || 0)
+      )[0];
 
-    if (addresses.length === 0) {
-      return send({ tokens: [], message: "No Solana token profiles found." });
+    if (!pair) {
+      return json({ error: "Aucune paire Solana trouvée." }, 404);
     }
 
-    const results = await Promise.all(
-      addresses.map(async (address) => {
-        try {
-          const url =
-            "https://api.dexscreener.com/token-pairs/v1/solana/" +
-            encodeURIComponent(address);
-
-          const res = await fetch(url);
-          if (!res.ok) return null;
-
-          const pairs = await res.json();
-          if (!Array.isArray(pairs)) return null;
-
-          const pair = pairs
-            .filter((p) => p.chainId === "solana")
-            .sort(
-              (a, b) =>
-                Number(b.liquidity?.usd || 0) -
-                Number(a.liquidity?.usd || 0)
-            )[0];
-
-          if (!pair) return null;
-
-          return {
-            address: pair.baseToken?.address || address,
-            name: pair.baseToken?.name || "Unknown token",
-            symbol: pair.baseToken?.symbol || "UNKNOWN",
-            priceUsd: Number(pair.priceUsd || 0),
-            liquidity: Number(pair.liquidity?.usd || 0),
-            volume24h: Number(pair.volume?.h24 || 0),
-            change24h: Number(pair.priceChange?.h24 || 0),
-            buys24h: Number(pair.txns?.h24?.buys || 0),
-            sells24h: Number(pair.txns?.h24?.sells || 0)
-          };
-        } catch {
-          return null;
-        }
-      })
-    );
-
-    const tokens = results.filter(Boolean);
-    tokens.sort((a, b) => b.volume24h - a.volume24h);
-
-    return send({
-      tokens,
-      count: tokens.length,
-      source: "DexScreener",
-      updatedAt: new Date().toISOString()
+    return json({
+      token: {
+        address: pair.baseToken?.address || address,
+        name: pair.baseToken?.name || "Unknown token",
+        symbol: pair.baseToken?.symbol || "UNKNOWN",
+        priceUsd: Number(pair.priceUsd || 0),
+        liquidity: Number(pair.liquidity?.usd || 0),
+        volume24h: Number(pair.volume?.h24 || 0),
+        change24h: Number(pair.priceChange?.h24 || 0),
+        buys24h: Number(pair.txns?.h24?.buys || 0),
+        sells24h: Number(pair.txns?.h24?.sells || 0),
+        pairAddress: pair.pairAddress || null,
+        pairCreatedAt: pair.pairCreatedAt || null,
+        dexId: pair.dexId || null
+      },
+      source: "DexScreener"
     });
   } catch (error) {
-    return send({
-      error: "Could not load token data.",
-      details: String(error?.message || error)
+    return json({
+      error: "Erreur inattendue.",
+      details: error.message
     }, 500);
   }
 };
-
-function send(data, status = 200) {
-  return {
-    statusCode: status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=30"
-    },
-    body: JSON.stringify(data)
-  };
-}
-
+```

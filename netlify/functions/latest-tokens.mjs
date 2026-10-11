@@ -1,5 +1,4 @@
-```javascript
-export default async function handler() {
+exports.handler = async function(event, context) {
   try {
     const response = await fetch(
       "https://api.dexscreener.com/token-profiles/latest/v1"
@@ -82,15 +81,15 @@ export default async function handler() {
       details: String(error?.message || error)
     }, 500);
   }
-}
+};
 
 function send(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
+  return {
+    statusCode: status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "public, max-age=30"
-    }
-  });
+    },
+    body: JSON.stringify(data)
+  };
 }
-```

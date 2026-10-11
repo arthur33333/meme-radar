@@ -652,11 +652,14 @@
 
     const API_BASE = "/.netlify/functions";
 
-    // Vos liens d'affiliation Telegram (vos commissions de parrainage)
+    // Vos liens d'affiliation Telegram
     const BOT_LINKS = {
       bonkbot: "https://t.me/bonkbot_bot?start=ref_6376176715",
       tradewiz: "https://t.me/TradeWiz_Solbot"
     };
+
+    // Votre adresse Solana et commission configurée (50 bps = 0.5%)
+    const MY_SOLANA_WALLET = "9Pivwa8TjQwAKCMdyMK4Yakfn9yGTvNqQ1M8if4Xp1wW";
 
     const REFRESH_INTERVAL = 15000;
     const FEED_REFRESH_INTERVAL = 60000;
@@ -932,14 +935,13 @@
       window.open(url, "_blank", "noopener,noreferrer");
     }
 
-    // Fonction d'achat direct sur la plateforme (ex: ouverture de Jupiter / Raydium ou DEX externe avec frais configurés)
+    // Achat direct sur la plateforme intégrant votre wallet et vos 0.5% de frais (feeBps=50)
     function buyOnPlatform(address) {
       if (!address) {
         alert("No token address available.");
         return;
       }
-      // Ouvre par exemple l'interface de swap Jupiter pré-remplie avec le token cible
-      const swapUrl = `https://jup.ag/swap/SOL-${encodeURIComponent(address)}`;
+      const swapUrl = `https://jup.ag/swap/SOL-${encodeURIComponent(address)}?feeAccount=${MY_SOLANA_WALLET}&feeBps=50`;
       window.open(swapUrl, "_blank", "noopener,noreferrer");
     }
 

@@ -13,47 +13,49 @@ export const handler = async () => {
 
   const getJson = async (url) => {
     const response = await fetch(url, {
-      headers: { "Accept": "application/json" }
+      headers: {
+        Accept: "application/json"
+      }
     });
 
     if (!response.ok) {
-      throw new Error(`DexScreener HTTP ${response.status}: ${url}`);
+      throw new Error(
+        "DexScreener HTTP " + response.status + ": " + url
+      );
     }
 
     return response.json();
   };
 
   try {
-    // Try the latest token profiles first.
-    let profiles = [];
-    let discoveryErrors = [];
-
     const discoveryUrls = [
       "https://api.dexscreener.com/token-profiles/latest/v1",
       "https://api.dexscreener.com/token-boosts/latest/v1"
     ];
 
+    let profiles = [];
+    const discoveryErrors = [];
+
     for (const url of discoveryUrls) {
       try {
         const data = await getJson(url);
 
-        if (Array.isArray(data)) {
+        if (Array.isArray(data) && data.length > 0) {
           profiles = data;
-          if (profiles.length > 0) break;
+          break;
         }
       } catch (error) {
-        discoveryErrors.push(error.message);
+        discoveryErrors.push(error.message || "Unknown error");
       }
     }
 
     if (profiles.length === 0) {
       return json({
-        error: "DexScreener did not return any token profiles.",
+        error: "Unable to discover latest tokens.",
         details: discoveryErrors
       }, 502);
     }
 
-    // Keep unique Solana token addresses.
     const seen = new Set();
 
     const addresses = profiles
@@ -79,16 +81,15 @@ export const handler = async () => {
         tokens: [],
         count: 0,
         source: "DexScreener",
-        message: "No Solana token addresses were returned."
+        message: "No Solana token addresses were found."
       });
     }
 
-    // Fetch market data for up to 30 tokens in one request.
-    const url =
+    const marketUrl =
       "https://api.dexscreener.com/tokens/v1/solana/" +
-      addresses.map(encodeURIComponent).join(",");
+      addresses.join(",");
 
-    const pairs = await getJson(url);
+    const pairs = await getJson(marketUrl);
 
     if (!Array.isArray(pairs)) {
       return json({
@@ -96,32 +97,38 @@ export const handler = async () => {
       }, 502);
     }
 
-    // Choose the highest-liquidity pair for each token.
     const bestPairs = new Map();
 
     for (const pair of pairs) {
-      if (pair.chainId !== "solana" || !pair.baseToken?.address) {
+      if (
+        pair.chainId !== "solana" ||
+        !pair.baseToken ||
+        !pair.baseToken.address
+      ) {
         continue;
       }
 
       const address = pair.baseToken.address;
       const previous = bestPairs.get(address);
 
-      if (
-        !previous ||
-        Number(pair.liquidity?.usd || 0) >
-          Number(previous.liquidity?.usd || 0)
-      ) {
+      const currentLiquidity = Number(
+        pair.liquidity?.usd || 0
+      );
+
+      const previousLiquidity = previous
+        ? Number(previous.liquidity?.usd || 0)
+        : -1;
+
+      if (!previous || currentLiquidity > previousLiquidity) {
         bestPairs.set(address, pair);
       }
     }
 
-    const tokens = Array.from(bestPairs.values())
-      .sort(
-        (a, b) =>
-          Number(b.pairCreatedAt || 0) -
-          Number(a.pairCreatedAt || 0)
-      );
+    const tokens = Array.from(bestPairs.values()).sort(
+      (a, b) =>
+        Number(b.pairCreatedAt || 0) -
+        Number(a.pairCreatedAt || 0)
+    );
 
     return json({
       tokens,

@@ -1,1 +1,3 @@
-
+[build]
+  functions = "netlify/functions"
+  publish = "." # (ou le dossier de votre site front-end s'il y en a un)

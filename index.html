@@ -516,8 +516,8 @@
       const solscanUrl =
         "https://solscan.io/token/" + encodeURIComponent(address);
 
-      // URL de redirection directe vers Jupiter en précisant le mint du token à acheter
-      const jupiterBuyUrl = "https://jup.ag/swap/SOL-" + encodeURIComponent(address);
+      // Correction ici : Mettre le token à acheter en premier (inputMint) et SOL en second pour forcer le sens "Buy"
+      const jupiterBuyUrl = "https://jup.ag/swap/" + encodeURIComponent(address) + "-SOL";
 
       const change = Number(token.change);
       const changeKnown =

@@ -1,225 +1,152 @@
-<!DOCTYPE html>
-<html lang="en">
-<head> 
-<meta charset="UTF-8"> 
-<meta name="viewport" content="width=device-width, initial-scale=1.0"> 
-<meta name="google-site-verification" content="CngCRdITQGF-uqgsOLWGIaWpcrL_fG4uiTE-DZU_BnI" /> 
 
-<title>Meme Radar — Solana Meme Coin Tracker</title> 
-<meta name="description" content="Track Solana meme tokens, monitor liquidity, trading volume, token pair age and market activity with Meme Radar."> 
-<meta name="theme-color" content="#0b1020"> 
-<meta name="robots" content="index, follow"> 
+export const handler = async (event) => {
+  const headers = {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store"
+  };
 
-<style> 
-:root { 
---bg: #0b1020; 
---panel: #131c30; 
---panel2: #192640; 
---border: #283650; 
---text: #edf3ff; 
---muted: #9eacc5; 
---green: #48e0a4; 
---blue: #83a4ff; 
---red: #ff7f8b; 
---yellow: #ffd479; 
-} 
+  const json = (data, statusCode = 200) => ({
+    statusCode,
+    headers,
+    body: JSON.stringify(data)
+  });
 
-* { box-sizing: border-box; } 
+  const isSolanaAddress = (value) =>
+    typeof value === "string" &&
+    /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
 
-html { scroll-behavior: smooth; } 
+  try {
+    const params = event.queryStringParameters || {};
+    const mint = (params.address || "").trim();
+    const devWallet = (params.devWallet || "").trim();
 
-body { 
-margin: 0; 
-background: var(--bg); 
-color: var(--text); 
-font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 
-“Segoe UI”, sans-serif; 
-line-height: 1.6; 
-} 
+    if (!isSolanaAddress(mint)) {
+      return json({
+        error: "Invalid Solana token address."
+      }, 400);
+    }
 
-button, input { font: inherit; } 
+    if (devWallet && !isSolanaAddress(devWallet)) {
+      return json({
+        error: "Invalid developer wallet address."
+      }, 400);
+    }
 
-button, a { -webkit-tap-highlight-color: transparent; } 
+    const rpcUrl = "https://api.mainnet-beta.solana.com";
 
-a { color: var(--blue); text-decoration: none; } 
-a:hover { text-decoration: underline; } 
+    const rpc = async (method, rpcParams) => {
+      const response = await fetch(rpcUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method,
+          params: rpcParams
+        })
+      });
 
-button { 
-cursor: pointer; 
-transition: opacity .15s, transform .15s; 
-} 
+      if (!response.ok) {
+        throw new Error("Solana RPC HTTP " + response.status);
+      }
 
-button:hover { opacity: .9; } 
-button:active { transform: scale(.98); } 
-button:disabled { opacity: .55; cursor:wait; } 
+      const payload = await response.json();
 
-.container { 
-width: min(1180px, calc(100% - 32px)); 
-margin: 0 auto; 
-} 
+      if (payload.error) {
+        throw new Error(
+          payload.error.message || "Solana RPC request failed."
+        );
+      }
 
-header { 
-border-bottom: 1px solid var(--border); 
-background: rgba(11, 16, 32, .94); 
-} 
+      return payload.result;
+    };
 
-.header-inner { 
-min-height: 76px; 
-display:flex; 
-align-items: center; 
-justify-content: space-between; 
-gap: 16px; 
-flex-wrap:wrap; 
-padding: 12px 0; 
-} 
+    const [supplyResult, largestResult] = await Promise.all([
+      rpc("getTokenSupply", [mint]),
+      rpc("getTokenLargestAccounts", [mint])
+    ]);
 
-.brand { 
-color: var(--text); 
-display: inline-flex; 
-align-items: center; 
-gap: 10px; 
-font-size: 20px; 
-font-weight: 850; 
-letter-spacing: .4px; 
-} 
+    if (!supplyResult?.value || !largestResult?.value) {
+      return json({
+        error: "Unable to retrieve token supply or holder accounts."
+      }, 502);
+    }
 
-.brand:hover { text-decoration: none; } 
+    const supply = Number(supplyResult.value.uiAmountString);
+    const decimals = Number(supplyResult.value.decimals);
 
-.brand-icon { 
-display:grid; 
-place-items: center; 
-width: 40px; 
-height: 40px; 
-border-radius: 13px; 
-background: linear-gradient(135deg, #48e0a4, #83a4ff); 
-color: #081322; 
-font-size: 21px; 
-} 
+    if (!Number.isFinite(supply) || supply <= 0) {
+      return json({
+        error: "The token supply is unavailable or invalid."
+      }, 502);
+    }
 
-.header-actions { 
-display:flex; 
-align-items: center; 
-gap: 10px; 
-flex-wrap:wrap; 
-} 
+    const largestTokenAccounts = largestResult.value.map((account) => {
+      const amount = Number(account.uiAmountString || 0);
 
-.button { 
-display: inline-flex; 
-justify-content: center; 
-align-items: center; 
-gap: 8px; 
-border: 1px solid var(--border); 
-border-radius: 10px; 
-padding: 10px 15px; 
-font-weight: 750; 
-color: var(--text); 
-background: var(--panel2); 
-text-decoration: none; 
-} 
+      return {
+        address: account.address,
+        amount,
+        percentOfSupply: Number(
+          ((amount / supply) * 100).toFixed(6)
+        )
+      };
+    });
 
-.button:hover { text-decoration: none; } 
+    const top10 = largestTokenAccounts.slice(0, 10);
+    const top10AccountsPercentOfSupply = Number(
+      top10.reduce((sum, account) => sum + account.percentOfSupply, 0)
+        .toFixed(4)
+    );
 
-.button-primary { 
-background: var(--green); 
-color: #071a16; 
-border-color: var(--green); 
-} 
+    let developerHolding = null;
 
-.button-buy { 
-background: var(--green); 
-color: #071a16; 
-border-color: var(--green); 
-font-weight: 850; 
-width: 100%; 
-padding: 12px; 
-font-size: 15px; 
-} 
+    if (devWallet) {
+      const accounts = await rpc("getTokenAccountsByOwner", [
+        devWallet,
+        { mint },
+        { encoding: "jsonParsed" }
+      ]);
 
-.hero { padding: 42px 0 24px; } 
+      const developerAmount = (accounts.value || []).reduce(
+        (sum, account) => {
+          const tokenAmount =
+            account.account?.data?.parsed?.info?.tokenAmount;
 
-.eyebrow { 
-color: var(--green); 
-font-size: 12px; 
-font-weight: 850; 
-letter-spacing: 1.8px; 
-text-transform: uppercase; 
-} 
+          return sum + Number(tokenAmount?.uiAmountString || 0);
+        },
+        0
+      );
 
-h1 { 
-margin: 8px 0 12px; 
-font-size: clamp(32px, 5vw, 52px); 
-line-height: 1.12; 
-letter-spacing: -1.5px; 
-} 
+      developerHolding = {
+        wallet: devWallet,
+        amount: developerAmount,
+        percentOfSupply: Number(
+          ((developerAmount / supply) * 100).toFixed(4)
+        )
+      };
+    }
 
-h2 { font-size: 21px; margin: 0 0 16px; } 
-h3 { font-size: 16px; margin: 0 0 8px; } 
-
-.muted { color: var(--muted); } 
-
-.hero p { 
-max-width: 720px; 
-color: var(--muted); 
-margin: 0; 
-} 
-
-.panel { 
-background: var(--panel); 
-border: 1px solid var(--border); 
-border-radius: 16px; 
-padding: 22px; 
-min-width: 0; 
-} 
-
-.stats { 
-display:grid; 
-grid-template-columns: repeat(4, minmax(0, 1fr)); 
-gap: 14px; 
-margin: 20px 0; 
-} 
-
-.stat-label { 
-color: var(--muted); 
-font-size: 13px; 
-} 
-
-.stat-value { 
-font-size: clamp(20px, 2.5vw, 28px); 
-font-weight: 850; 
-overflow-wrap:anywhere; 
-margin-top: 5px; 
-} 
-
-.green { color: var(--green); } 
-.red { color: var(--red); } 
-.yellow { color: var(--yellow); } 
-.blue { color: var(--blue); } 
-
-.section { margin: 26px 0; } 
-
-.section-heading { 
-display:flex; 
-align-items: center; 
-justify-content: space-between; 
-gap: 12px; 
-flex-wrap:wrap; 
-margin-bottom: 14px; 
-} 
-
-.section-heading h2 { margin: 0; } 
-
-.message { 
-border-radius: 10px; 
-padding: 12px 14px; 
-margin-top: 14px; 
-overflow-wrap:anywhere; 
-font-size: 14px; 
-} 
-
-.message:empty { display: none; } 
-
-.message-error { 
-color: var(--red); 
-background: rgba(255,127,139,.08); 
-border: 1px solid rgba(255,127,139,.2); 
-}
+    return json({
+      tokenAddress: mint,
+      supply,
+      decimals,
+      top10AccountsPercentOfSupply,
+      top10Accounts: top10,
+      largestTokenAccounts,
+      developerHolding,
+      developerWalletProvided: Boolean(devWallet),
+      note: devWallet
+        ? "Developer holding is calculated for the supplied wallet. Verify that it belongs to the developer."
+        : "Developer holding is unknown because the developer wallet has not been identified.",
+      source: "Solana RPC"
+    });
+  } catch (error) {
+    return json({
+      error: "Unable to analyze token holders.",
+      details: error.message || "Unknown error"
+    }, 502);
+  }
+};

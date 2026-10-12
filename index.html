@@ -1,6 +1,4 @@
 
-
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,6 +7,7 @@
   <title>Meme Radar — Solana Meme Token Monitor</title>
   <meta name="description" content="Track Solana meme tokens, price movements, liquidity, trading volume and top token-account concentration.">
   <meta name="theme-color" content="#0b1020">
+
   <style>
     :root {
       color-scheme: dark;
@@ -34,6 +33,8 @@
 
     a { color: var(--blue); text-decoration: none; }
     a:hover { text-decoration: underline; }
+
+    button, input { font: inherit; }
 
     .container {
       width: min(1500px, 100%);
@@ -123,6 +124,7 @@
     .small-note {
       font-size: 11px;
       color: var(--muted);
+      line-height: 1.5;
     }
 
     .token-grid {
@@ -238,7 +240,7 @@
 
     .holder-bar {
       height: 5px;
-      background: #0b1020;
+      background: var(--bg);
       border-radius: 10px;
       overflow: hidden;
       margin-top: 7px;
@@ -249,6 +251,7 @@
       width: 0;
       background: var(--blue);
       border-radius: 10px;
+      transition: width .3s ease;
     }
 
     .dev-row, .token-age {
@@ -275,8 +278,11 @@
       margin-top: 10px;
     }
 
-    .token-actions a {
+    .token-actions a,
+    .token-actions button {
       display: block;
+      width: 100%;
+      min-width: 0;
       text-align: center;
       padding: 8px 4px;
       border: 1px solid var(--border);
@@ -285,12 +291,20 @@
       font-weight: 700;
       color: var(--text);
       background: var(--panel2);
+      cursor: pointer;
+      overflow-wrap: anywhere;
     }
 
-    .token-actions a.buy {
+    .token-actions a.buy,
+    .token-actions button.buy {
       background: #163c35;
       border-color: #286e5d;
       color: #7df0c6;
+    }
+
+    .token-actions button:disabled {
+      opacity: .6;
+      cursor: wait;
     }
 
     .message {
@@ -301,6 +315,8 @@
       color: var(--muted);
       text-align: center;
       line-height: 1.6;
+      grid-column: 1 / -1;
+      overflow-wrap: anywhere;
     }
 
     footer {
@@ -333,8 +349,11 @@
     <header>
       <div>
         <div class="brand">⌁ MEME <span>RADAR</span></div>
-        <div class="subtitle">Solana Meme Token Monitor — Spot the movement. Track the market.</div>
+        <div class="subtitle">
+          Solana Meme Token Monitor — Spot the movement. Track the market.
+        </div>
       </div>
+
       <div class="status">
         <span class="dot" id="statusDot"></span>
         <span id="feedStatus">Connecting to feed…</span>
@@ -346,14 +365,17 @@
         <div class="stat-label">Tokens in feed</div>
         <div class="stat-value" id="tokenCount">—</div>
       </div>
+
       <div class="stat">
         <div class="stat-label">Combined 24h volume</div>
         <div class="stat-value" id="totalVolume">—</div>
       </div>
+
       <div class="stat">
         <div class="stat-label">Positive movers</div>
         <div class="stat-value" id="positiveCount">—</div>
       </div>
+
       <div class="stat">
         <div class="stat-label">Last refresh</div>
         <div class="stat-value" id="lastRefresh">—</div>
@@ -362,7 +384,7 @@
 
     <div class="section-heading">
       <h1>Latest Solana token pairs</h1>
-      <span class="small-note">Automatically refreshes every 30 seconds</span>
+      <span class="small-note">Refreshes every 30 seconds</span>
     </div>
 
     <section id="tokenGrid" class="token-grid">
@@ -370,16 +392,17 @@
     </section>
 
     <footer>
-      Market data is informational and may be delayed. Top 10 concentration refers to token accounts,
-      not necessarily ten unique wallet owners. Always verify a token before trading.
+      Market data is informational and may be delayed. Top 10 concentration refers to
+      token accounts, not necessarily ten unique wallet owners. Always verify a token
+      before trading. Swap fees are subject to Jupiter's response and fee-account setup.
     </footer>
   </main>
 
   <script>
     const FEED_URL = "/.netlify/functions/latest-tokens";
     const HOLDERS_URL = "/.netlify/functions/top-holders";
-    const holderCache = new Map();
 
+    const holderCache = new Map();
     const $ = (id) => document.getElementById(id);
 
     function escapeHTML(value) {
@@ -406,7 +429,9 @@
       if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
       if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
       if (n >= 1e3) return "$" + (n / 1e3).toFixed(2) + "K";
-      if (n >= 1) return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      if (n >= 1) {
+        return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      }
       if (n > 0) return "$" + n.toPrecision(4);
       return "$0";
     }
@@ -415,53 +440,71 @@
       const n = Number(value);
       if (!Number.isFinite(n)) return "Price unavailable";
       if (n === 0) return "$0";
-      if (n >= 1) return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+      if (n >= 1) {
+        return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+      }
       return "$" + n.toPrecision(4);
     }
 
     function ageFormat(timestamp) {
       const n = Number(timestamp);
       if (!Number.isFinite(n) || n <= 0) return "Unknown";
+
       const ms = n < 1e12 ? n * 1000 : n;
       const minutes = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+
       if (minutes < 60) return minutes + " min";
+
       const hours = Math.floor(minutes / 60);
       if (hours < 24) return hours + "h " + (minutes % 60) + "m";
+
       return Math.floor(hours / 24) + "d " + (hours % 24) + "h";
     }
 
     function normalizeToken(item) {
       const token = item?.baseToken || item?.token || item || {};
-      const address = token.address || item?.tokenAddress || item?.mint || "";
-      const price = item?.priceUsd ?? item?.price_usd ?? item?.price ?? null;
-      const change = item?.priceChange?.h24
-        ?? item?.priceChange24h
-        ?? item?.change24h
-        ?? item?.change
-        ?? null;
-      const volume = item?.volume?.h24
-        ?? item?.volume24h
-        ?? item?.volume
-        ?? 0;
-      const liquidity = item?.liquidity?.usd
-        ?? item?.liquidityUsd
-        ?? item?.liquidity
-        ?? 0;
-      const marketCap = item?.marketCap ?? item?.fdv ?? item?.market_cap ?? null;
+
+      const address =
+        token.address || item?.tokenAddress || item?.mint || "";
 
       return {
         name: token.name || item?.name || "Unknown token",
         symbol: token.symbol || item?.symbol || "—",
         address: String(address),
-        price,
-        change,
-        volume,
-        liquidity,
-        marketCap,
-        image: item?.info?.imageUrl || item?.imageUrl || token.logoURI || "",
+        price: item?.priceUsd ?? item?.price_usd ?? item?.price ?? null,
+        change:
+          item?.priceChange?.h24 ??
+          item?.priceChange24h ??
+          item?.change24h ??
+          item?.change ??
+          null,
+        volume:
+          item?.volume?.h24 ??
+          item?.volume24h ??
+          item?.volume ??
+          0,
+        liquidity:
+          item?.liquidity?.usd ??
+          item?.liquidityUsd ??
+          item?.liquidity ??
+          0,
+        marketCap:
+          item?.marketCap ??
+          item?.fdv ??
+          item?.market_cap ??
+          null,
+        image:
+          item?.info?.imageUrl ||
+          item?.imageUrl ||
+          token.logoURI ||
+          "",
         pairAddress: item?.pairAddress || item?.pair_address || "",
         dex: item?.dexId || item?.dex || "Solana",
-        pairCreatedAt: item?.pairCreatedAt || item?.createdAt || item?.created_at || null,
+        pairCreatedAt:
+          item?.pairCreatedAt ||
+          item?.createdAt ||
+          item?.created_at ||
+          null,
         url: item?.url || ""
       };
     }
@@ -469,18 +512,33 @@
     function renderCard(token, index) {
       const address = token.address;
       const safeAddress = escapeHTML(address);
+
       const dexUrl = token.url ||
         (token.pairAddress
-          ? "https://dexscreener.com/solana/" + encodeURIComponent(token.pairAddress)
+          ? "https://dexscreener.com/solana/" +
+            encodeURIComponent(token.pairAddress)
           : "https://solscan.io/token/" + encodeURIComponent(address));
-      const solscanUrl = "https://solscan.io/token/" + encodeURIComponent(address);
-      const jupiterUrl = "https://jup.ag/swap/SOL-" + encodeURIComponent(address);
+
+      const solscanUrl =
+        "https://solscan.io/token/" + encodeURIComponent(address);
+
       const change = Number(token.change);
-      const changeKnown = token.change !== null && token.change !== undefined && Number.isFinite(change);
-      const changeClass = changeKnown && change >= 0 ? "positive" : "negative";
-      const changeLabel = changeKnown ? (change > 0 ? "+" : "") + change.toFixed(2) + "%" : "—";
+      const changeKnown =
+        token.change !== null &&
+        token.change !== undefined &&
+        Number.isFinite(change);
+
+      const changeClass =
+        changeKnown && change >= 0 ? "positive" : "negative";
+
+      const changeLabel = changeKnown
+        ? (change > 0 ? "+" : "") + change.toFixed(2) + "%"
+        : "—";
+
       const logo = token.image
-        ? `<img class="token-logo" src="${escapeHTML(token.image)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+        ? `<img class="token-logo" src="${escapeHTML(token.image)}"
+             alt="" loading="lazy"
+             onerror="this.style.display='none'">`
         : `<div class="token-logo"></div>`;
 
       return `
@@ -489,7 +547,9 @@
             ${logo}
             <div class="token-heading">
               <h2 class="token-name">${escapeHTML(token.name)}</h2>
-              <div class="token-symbol">${escapeHTML(token.symbol)} · ${escapeHTML(token.dex)}</div>
+              <div class="token-symbol">
+                ${escapeHTML(token.symbol)} · ${escapeHTML(token.dex)}
+              </div>
             </div>
             <span class="change-badge ${changeClass}">${changeLabel}</span>
           </div>
@@ -507,7 +567,9 @@
             </div>
             <div>
               <div class="metric-label">Market Cap / FDV</div>
-              <div class="metric-value">${token.marketCap == null ? "—" : money(token.marketCap)}</div>
+              <div class="metric-value">
+                ${token.marketCap == null ? "—" : money(token.marketCap)}
+              </div>
             </div>
             <div>
               <div class="metric-label">Pair age</div>
@@ -517,7 +579,9 @@
 
           <div class="holder-box">
             <div class="holder-title">Top 10 token accounts</div>
-            <div class="holder-result" id="holders-${index}">Checking concentration…</div>
+            <div class="holder-result" id="holders-${index}">
+              Checking concentration…
+            </div>
             <div class="holder-bar">
               <div class="holder-bar-fill" id="holderbar-${index}"></div>
             </div>
@@ -525,35 +589,63 @@
 
           <div class="dev-row">
             DEV / Creator:
-            <a href="${solscanUrl}" target="_blank" rel="noopener noreferrer">Inspect token on Solscan ↗</a>
-            <div class="small-note">Creator wallet not verified by this feed.</div>
+            <a href="${solscanUrl}" target="_blank" rel="noopener noreferrer">
+              Inspect token on Solscan ↗
+            </a>
+            <div class="small-note">
+              Creator wallet is not verified by this feed.
+            </div>
           </div>
 
           <span class="address">Mint: ${escapeHTML(shortAddress(address))}</span>
 
           <div class="token-actions">
-            <a class="buy" href="${jupiterUrl}" target="_blank" rel="noopener noreferrer">BUY ↗</a>
-            <a href="${escapeHTML(dexUrl)}" target="_blank" rel="noopener noreferrer">DexScreener ↗</a>
-            <a href="${solscanUrl}" target="_blank" rel="noopener noreferrer">Solscan ↗</a>
-            <a href="${escapeHTML(dexUrl)}" target="_blank" rel="noopener noreferrer">Open pair ↗</a>
+            <button
+              type="button"
+              class="buy"
+              data-mint="${safeAddress}">
+              BUY ↗
+            </button>
+
+            <a href="${escapeHTML(dexUrl)}"
+               target="_blank" rel="noopener noreferrer">
+              DexScreener ↗
+            </a>
+
+            <a href="${solscanUrl}"
+               target="_blank" rel="noopener noreferrer">
+              Solscan ↗
+            </a>
+
+            <a href="${escapeHTML(dexUrl)}"
+               target="_blank" rel="noopener noreferrer">
+              Open pair ↗
+            </a>
           </div>
         </article>`;
     }
 
     async function fetchHolders(mint) {
       if (!mint) throw new Error("Mint address missing");
-      if (holderCache.has(mint)) return holderCache.get(mint);
 
-      const promise = fetch(HOLDERS_URL + "?mint=" + encodeURIComponent(mint))
-        .then(async (response) => {
-          const data = await response.json().catch(() => ({}));
-          if (!response.ok || !data.available) {
-            throw new Error(data.error || "Holder data unavailable");
-          }
-          return data;
-        });
+      if (holderCache.has(mint)) {
+        return holderCache.get(mint);
+      }
+
+      const promise = fetch(
+        HOLDERS_URL + "?mint=" + encodeURIComponent(mint)
+      ).then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data.available) {
+          throw new Error(data.error || "Holder data unavailable");
+        }
+
+        return data;
+      });
 
       holderCache.set(mint, promise);
+
       try {
         return await promise;
       } catch (error) {
@@ -565,6 +657,7 @@
     async function updateOneHolder(token, index) {
       const result = $("holders-" + index);
       const bar = $("holderbar-" + index);
+
       if (!result) return;
 
       if (!token.address) {
@@ -581,23 +674,36 @@
           return;
         }
 
-        result.textContent = `${percentage.toFixed(2)}% of total supply across ${data.accountsCount || 10} largest token accounts`;
-        if (bar) bar.style.width = Math.min(100, Math.max(0, percentage)) + "%";
-      } catch (error) {
+        result.textContent =
+          percentage.toFixed(2) +
+          "% of supply across " +
+          (data.accountsCount || 10) +
+          " largest token accounts";
+
+        if (bar) {
+          bar.style.width =
+            Math.min(100, Math.max(0, percentage)) + "%";
+        }
+      } catch {
         result.textContent = "Unavailable — RPC may be busy";
       }
     }
 
     async function updateHoldersInBatches(tokens) {
       const batchSize = 3;
+
       for (let start = 0; start < tokens.length; start += batchSize) {
         const batch = tokens.slice(start, start + batchSize);
-        await Promise.all(batch.map(({ token, index }) => updateOneHolder(token, index)));
+
+        await Promise.all(
+          batch.map(({ token, index }) => updateOneHolder(token, index))
+        );
       }
     }
 
     async function loadTokens() {
       const grid = $("tokenGrid");
+
       $("feedStatus").textContent = "Refreshing…";
 
       try {
@@ -618,34 +724,245 @@
           .slice(0, 30);
 
         if (!tokens.length) {
-          throw new Error("The feed returned no tokens with valid mint addresses.");
+          throw new Error("The feed returned no tokens with mint addresses.");
         }
 
         grid.innerHTML = tokens.map(renderCard).join("");
 
-        $("tokenCount").textContent = tokens.length.toString();
-        const totalVolume = tokens.reduce((sum, token) => sum + (Number(token.volume) || 0), 0);
+        $("tokenCount").textContent = String(tokens.length);
+
+        const totalVolume = tokens.reduce(
+          (sum, token) => sum + (Number(token.volume) || 0),
+          0
+        );
+
         $("totalVolume").textContent = money(totalVolume);
-        $("positiveCount").textContent = tokens.filter(token => Number(token.change) > 0).length.toString();
-        $("lastRefresh").textContent = new Date().toLocaleTimeString();
+
+        $("positiveCount").textContent = String(
+          tokens.filter(token => Number(token.change) > 0).length
+        );
+
+        $("lastRefresh").textContent =
+          new Date().toLocaleTimeString();
+
         $("feedStatus").textContent = "Feed connected";
         $("statusDot").style.background = "var(--green)";
 
-        updateHoldersInBatches(tokens.map((token, index) => ({ token, index })));
+        updateHoldersInBatches(
+          tokens.map((token, index) => ({ token, index }))
+        );
       } catch (error) {
         $("feedStatus").textContent = "Feed error";
         $("statusDot").style.background = "var(--red)";
+
         grid.innerHTML = `
           <div class="message">
             <strong>Unable to load token feed.</strong><br>
             ${escapeHTML(error.message || "Unknown error")}<br><br>
-            Check that /.netlify/functions/latest-tokens is deployed and returning JSON.
+            Check that /.netlify/functions/latest-tokens is deployed
+            and returns JSON.
           </div>`;
       }
     }
 
     loadTokens();
     setInterval(loadTokens, 30000);
+  </script>
+
+  <script type="module">
+    import { VersionedTransaction } from
+      "https://esm.sh/@solana/web3.js@1.98.4";
+
+    const REFERRAL_ACCOUNT =
+      "38qTSBmBZY5UmHw4pbrBF1bU2pgJMUr1P8u8HzQuGoPUsvg";
+
+    function toBase64(bytes) {
+      let binary = "";
+
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+
+      return btoa(binary);
+    }
+
+    function parseSolAmount(value) {
+      const text = value.trim();
+
+      if (!/^\d+(\.\d{1,9})?$/.test(text)) {
+        throw new Error("Enter a valid SOL amount with up to 9 decimals.");
+      }
+
+      const parts = text.split(".");
+      const whole = BigInt(parts[0]);
+      const fraction = BigInt((parts[1] || "").padEnd(9, "0") || "0");
+      const lamports = whole * 1000000000n + fraction;
+
+      if (lamports <= 0n) {
+        throw new Error("The amount must be greater than zero.");
+      }
+
+      // Keep test purchases within 10 SOL per order.
+      if (lamports > 10000000000n) {
+        throw new Error("For safety, this test version allows up to 10 SOL per swap.");
+      }
+
+      return lamports.toString();
+    }
+
+    async function buyToken(button) {
+      if (!window.solana || !window.solana.isPhantom) {
+        window.open(
+          "https://phantom.app/",
+          "_blank",
+          "noopener,noreferrer"
+        );
+
+        throw new Error("Install Phantom, then try again.");
+      }
+
+      const mint = button.dataset.mint;
+
+      if (!mint) {
+        throw new Error("Token mint address is missing.");
+      }
+
+      const amountInput = prompt("How much SOL do you want to spend?");
+
+      if (amountInput === null) return;
+
+      const amount = parseSolAmount(amountInput);
+
+      const walletResponse = await window.solana.connect();
+      const taker = walletResponse.publicKey.toString();
+
+      button.disabled = true;
+      button.textContent = "Preparing…";
+
+      const query = new URLSearchParams({
+        outputMint: mint,
+        taker,
+        amount
+      });
+
+      const orderResponse = await fetch(
+        "/.netlify/functions/jupiter-order?" + query.toString(),
+        { cache: "no-store" }
+      );
+
+      const order = await orderResponse.json();
+
+      if (!orderResponse.ok) {
+        throw new Error(
+          order.error ||
+          order.details?.errorMessage ||
+          "Could not create the Jupiter order."
+        );
+      }
+
+      if (!order.transaction || !order.requestId) {
+        throw new Error(
+          order.errorMessage || "Jupiter did not return a signable transaction."
+        );
+      }
+
+      // Verify the requested referral account and fee before asking
+      // the buyer to sign. The server must pass referralAccount and
+      // referralFee=50 to the Jupiter /order endpoint.
+      if (order.referralAccount !== REFERRAL_ACCOUNT) {
+        throw new Error(
+          "The returned order does not confirm your referral account. " +
+          "No transaction was signed."
+        );
+      }
+
+      const platformFeeBps = Number(order.platformFee?.feeBps);
+
+      if (!Number.isFinite(platformFeeBps) || platformFeeBps < 50) {
+        throw new Error(
+          "Jupiter did not confirm the expected 0.5% platform fee. " +
+          "No transaction was signed. Check the referral fee account setup."
+        );
+      }
+
+      const feeMint = order.feeMint || "not reported";
+
+      const approved = confirm(
+        "Review your swap\n\n" +
+        "Spend: " + amountInput + " SOL\n" +
+        "Requested integrator fee: 0.5%\n" +
+        "Fee token: " + feeMint + "\n\n" +
+        "The final amounts and network costs are shown in Phantom. " +
+        "Continue to review and sign?"
+      );
+
+      if (!approved) return;
+
+      const transactionBytes = Uint8Array.from(
+        atob(order.transaction),
+        character => character.charCodeAt(0)
+      );
+
+      const transaction =
+        VersionedTransaction.deserialize(transactionBytes);
+
+      // The buyer signs with their own Phantom wallet.
+      const signedTransaction =
+        await window.solana.signTransaction(transaction);
+
+      button.textContent = "Executing…";
+
+      const executeResponse = await fetch(
+        "/.netlify/functions/jupiter-execute",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            signedTransaction: toBase64(signedTransaction.serialize()),
+            requestId: order.requestId
+          })
+        }
+      );
+
+      const result = await executeResponse.json();
+
+      if (!executeResponse.ok) {
+        throw new Error(
+          result.error ||
+          result.details?.error ||
+          "Jupiter could not execute the swap."
+        );
+      }
+
+      if (result.status !== "Success" || !result.signature) {
+        throw new Error(
+          result.error || "Swap failed or was not confirmed by Jupiter."
+        );
+      }
+
+      alert(
+        "Swap successful!\n\nTransaction:\nhttps://solscan.io/tx/" +
+        result.signature
+      );
+    }
+
+    document.addEventListener("click", async (event) => {
+      const button = event.target.closest("button.buy[data-mint]");
+
+      if (!button || button.disabled) return;
+
+      const originalText = button.textContent;
+      button.disabled = true;
+
+      try {
+        await buyToken(button);
+      } catch (error) {
+        alert(error.message || "An error occurred during the swap.");
+      } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    });
   </script>
 </body>
 </html>

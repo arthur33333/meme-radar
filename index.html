@@ -175,16 +175,6 @@
 
     .hero p { max-width: 630px; color: var(--muted); }
 
-    .hero-card {
-      padding: 23px;
-      border: 1px solid #8b78e455;
-      border-radius: 20px;
-      background: linear-gradient(145deg, #1c2034, #111521);
-    }
-
-    .hero-card .big { font-size: 28px; font-weight: 850; }
-    .hero-card p { margin-bottom: 0; font-size: 13px; }
-
     .stats {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -201,7 +191,6 @@
     .stat { padding: 19px; min-width: 0; }
     .stat-label { color: var(--muted); font-size: 12px; }
     .stat-value { margin-top: 7px; font-size: 25px; font-weight: 850; overflow-wrap: anywhere; }
-    .stat-sub { color: var(--muted); font-size: 11px; margin-top: 4px; }
 
     .section-heading {
       display: flex;
@@ -215,16 +204,6 @@
     .subheading { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
     .panel { padding: 20px; }
 
-    .feed-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 16px;
-      flex-wrap: wrap;
-    }
-
-    .feed-note { color: var(--muted); font-size: 12px; }
     .table-wrap { overflow-x: auto; }
 
     table {
@@ -276,7 +255,6 @@
     .token-symbol { color: var(--muted); font-size: 11px; }
     .positive { color: var(--green); }
     .negative { color: var(--red); }
-    .muted { color: var(--muted); }
 
     .row-actions { display: flex; gap: 6px; align-items: center; }
 
@@ -295,50 +273,193 @@
       border-color: #713347;
       background: #35172255;
     }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="nav">
+      <div class="brand">
+        <div class="brand-icon">⌁</div>
+        <span>MEME <span>RADAR</span></span>
+      </div>
+      <div class="nav-right">
+        <div class="status">
+          <span class="dot" id="statusDot"></span>
+          <span id="feedStatus">Connexion au flux…</span>
+        </div>
+      </div>
+    </header>
 
-    .message.success {
-      color: #9bf3ce;
-      border-color: #245e4d;
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Solana Live Tracker</div>
+        <h1>Suivez le marché des <span class="gradient-text">memecoins</span> en temps réel</h1>
+        <p>Monitorez les paires, la liquidité, le volume et ouvrez vos trades directement sur Jupiter.</p>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat">
+        <div class="stat-label">Tokens affichés</div>
+        <div class="stat-value" id="tokenCount">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Volume total 24h</div>
+        <div class="stat-value" id="totalVolume">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Hausses (24h)</div>
+        <div class="stat-value" id="positiveCount">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Dernière mise à jour</div>
+        <div class="stat-value" id="lastRefresh">—</div>
+      </div>
+    </section>
+
+    <div class="section-heading">
+      <div>
+        <h2>Dernières paires de tokens</h2>
+        <div class="subheading">Rafraîchissement automatique toutes les 30 secondes</div>
+      </div>
+    </div>
+
+    <section class="panel">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Token</th>
+              <th>Prix</th>
+              <th>Variation 24h</th>
+              <th>Liquidité</th>
+              <th>Volume 24h</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tokenGrid">
+            <tr><td colspan="6" class="message">Chargement du flux des tokens...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const FEED_URL = "/.netlify/functions/latest-tokens";
+    const $ = (id) => document.getElementById(id);
+
+    function money(value) {
+      const n = Number(value);
+      if (!Number.isFinite(n)) return "—";
+      if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+      if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
+      if (n >= 1e3) return "$" + (n / 1e3).toFixed(2) + "K";
+      if (n >= 1) return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      if (n > 0) return "$" + n.toPrecision(4);
+      return "$0";
     }
 
-    .analysis-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
+    function priceFormat(value) {
+      const n = Number(value);
+      if (!Number.isFinite(n)) return "N/A";
+      if (n === 0) return "$0";
+      if (n >= 1) return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+      return "$" + n.toPrecision(4);
     }
 
-    .input-row {
-      display: flex;
-      gap: 10px;
-      margin-top: 15px;
+    function normalizeToken(item) {
+      const token = item?.baseToken || item?.token || item || {};
+      const address = token.address || item?.tokenAddress || item?.mint || "";
+      return {
+        name: token.name || item?.name || "Inconnu",
+        symbol: token.symbol || item?.symbol || "—",
+        address: String(address),
+        price: item?.priceUsd ?? item?.price_usd ?? item?.price ?? null,
+        change: item?.priceChange?.h24 ?? item?.priceChange24h ?? item?.change24h ?? item?.change ?? null,
+        volume: item?.volume?.h24 ?? item?.volume24h ?? item?.volume ?? 0,
+        liquidity: item?.liquidity?.usd ?? item?.liquidityUsd ?? item?.liquidity ?? 0,
+        pairAddress: item?.pairAddress || item?.pair_address || "",
+        url: item?.url || ""
+      };
     }
 
-    input {
-      width: 100%;
-      min-width: 0;
-      padding: 12px 13px;
-      color: var(--text);
-      background: #0b0e17;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      outline: none;
+    function renderRow(token) {
+      const address = token.address;
+      const change = Number(token.change);
+      const changeKnown = Number.isFinite(change);
+      const changeClass = changeKnown && change >= 0 ? "positive" : "negative";
+      const changeLabel = changeKnown ? (change > 0 ? "+" : "") + change.toFixed(2) + "%" : "—";
+
+      // Lien Jupiter corrigé : Token en premier pour afficher l'achat correctement
+      const jupiterBuyUrl = "https://jup.ag/swap/" + encodeURIComponent(address) + "-SOL";
+      const dexUrl = token.url || (token.pairAddress ? "https://dexscreener.com/solana/" + encodeURIComponent(token.pairAddress) : "https://solscan.io/token/" + encodeURIComponent(address));
+
+      return `
+        <tr>
+          <td>
+            <div class="token-name">
+              <div class="token-avatar">${escapeHTML(token.symbol.slice(0, 2))}</div>
+              <div>
+                <div class="token-title">${escapeHTML(token.name)}</div>
+                <div class="token-symbol">$${escapeHTML(token.symbol)}</div>
+              </div>
+            </div>
+          </td>
+          <td><strong>${priceFormat(token.price)}</strong></td>
+          <td><span class="${changeClass}">${changeLabel}</span></td>
+          <td>${money(token.liquidity)}</td>
+          <td>${money(token.volume)}</td>
+          <td>
+            <div class="row-actions">
+              <a href="${escapeHTML(jupiterBuyUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-small">BUY ↗</a>
+              <a href="${escapeHTML(dexUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-small">Dex ↗</a>
+            </div>
+          </td>
+        </tr>`;
     }
 
-    input:focus { border-color: var(--purple); }
-    .field-label { color: var(--muted); font-size: 12px; }
-    .result-title { font-size: 21px; font-weight: 850; margin-bottom: 4px; }
-
-    .result-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-      margin-top: 17px;
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[char]);
     }
 
-    .result-item {
-      padding: 13px;
-      background: #0c101a;
-      border: 1px solid #252b3b;
-      border-radius: 11px;
-      min-width: 0;
+    async function loadTokens() {
+      const grid = $("tokenGrid");
+      $("feedStatus").textContent = "Mise à jour…";
+      $("feedStatus").className = "dot loading";
+
+      try {
+        const response = await fetch(FEED_URL, { cache: "no-store" });
+        const payload = await response.json();
+
+        if (!response.ok) throw new Error("Erreur de chargement du flux");
+
+        const rawTokens = Array.isArray(payload) ? payload : payload.tokens || payload.pairs || payload.data || [];
+        const tokens = rawTokens.map(normalizeToken).filter(t => t.address).slice(0, 30);
+
+        if (!tokens.length) throw new Error("Aucun token disponible.");
+
+        grid.innerHTML = tokens.map(renderRow).join("");
+        $("tokenCount").textContent = String(tokens.length);
+        
+        const totalVol = tokens.reduce((acc, t) => acc + (Number(t.volume) || 0), 0);
+        $("totalVolume").textContent = money(totalVol);
+        $("positiveCount").textContent = String(tokens.filter(t => Number(t.change) > 0).length);
+        $("lastRefresh").textContent = new Date().toLocaleTimeString();
+
+        $("feedStatus").textContent = "En direct";
+        $("feedStatus").className = "dot";
+      } catch (error) {
+        $("feedStatus").textContent = "Erreur de flux";
+        $("feedStatus").className = "dot error";
+        grid.innerHTML = `<tr><td colspan="6" class="message error">Impossible de charger les tokens pour le moment.</td></tr>`;
+      }
     }
+
+    loadTokens();
+    setInterval(loadTokens, 30000);
+  </script>
+</body>
+</html>

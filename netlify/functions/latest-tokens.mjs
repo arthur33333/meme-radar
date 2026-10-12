@@ -1,7 +1,8 @@
+
 export const handler = async () => {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "public, max-age=20"
+    "Cache-Control": "no-store"
   };
 
   const json = (data, statusCode = 200) => ({
@@ -10,16 +11,18 @@ export const handler = async () => {
     body: JSON.stringify(data)
   });
 
+  const isSolanaAddress = (value) =>
+    typeof value === "string" &&
+    /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
+
   const getJson = async (url) => {
     const response = await fetch(url, {
-      headers: {
-        Accept: "application/json"
-      }
+      headers: { Accept: "application/json" }
     });
 
     if (!response.ok) {
       throw new Error(
-        "DexScreener HTTP " + response.status + ": " + url
+        `DexScreener HTTP ${response.status}`
       );
     }
 
@@ -27,82 +30,101 @@ export const handler = async () => {
   };
 
   try {
-    const discoveryUrls = [
-      "https://api.dexscreener.com/token-profiles/latest/v1",
-      "https://api.dexscreener.com/token-boosts/latest/v1"
+    const sources = [
+      {
+        name: "profiles",
+        url: "https://api.dexscreener.com/token-profiles/latest/v1"
+      },
+      {
+        name: "boosts",
+        url: "https://api.dexscreener.com/token-boosts/latest/v1"
+      },
+      {
+        name: "community",
+        url: "https://api.dexscreener.com/community-takeovers/latest/v1"
+      }
     ];
 
-    let profiles = [];
-    const discoveryErrors = [];
+    const addresses = new Map();
+    const errors = [];
 
-    for (const url of discoveryUrls) {
-      try {
-        const data = await getJson(url);
-
-        if (Array.isArray(data) && data.length > 0) {
-          profiles = data;
-          break;
+    // Une source en panne ne bloque plus les autres.
+    const results = await Promise.all(
+      sources.map(async (source) => {
+        try {
+          const data = await getJson(source.url);
+          return {
+            name: source.name,
+            data: Array.isArray(data) ? data : [],
+            error: null
+          };
+        } catch (error) {
+          return {
+            name: source.name,
+            data: [],
+            error: error.message || "Source unavailable"
+          };
         }
-      } catch (error) {
-        discoveryErrors.push(error.message || "Unknown error");
+      })
+    );
+
+    for (const result of results) {
+      if (result.error) {
+        errors.push({
+          source: result.name,
+          error: result.error
+        });
+      }
+
+      for (const item of result.data) {
+        const address = item?.tokenAddress;
+
+        if (
+          item?.chainId === "solana" &&
+          isSolanaAddress(address) &&
+          !addresses.has(address)
+        ) {
+          addresses.set(address, {
+            address,
+            source: result.name
+          });
+        }
       }
     }
 
-    if (profiles.length === 0) {
-      return json({
-        error: "Unable to discover latest tokens.",
-        details: discoveryErrors
-      }, 502);
-    }
+    const tokenAddresses = [...addresses.keys()].slice(0, 30);
 
-    const seen = new Set();
-
-    const addresses = profiles
-      .filter((profile) => {
-        const address = profile.tokenAddress || "";
-
-        if (
-          profile.chainId !== "solana" ||
-          !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address) ||
-          seen.has(address)
-        ) {
-          return false;
-        }
-
-        seen.add(address);
-        return true;
-      })
-      .slice(0, 30)
-      .map((profile) => profile.tokenAddress);
-
-    if (addresses.length === 0) {
+    if (tokenAddresses.length === 0) {
       return json({
         tokens: [],
         count: 0,
         source: "DexScreener",
-        message: "No Solana token addresses were found."
+        message: "No Solana tokens found in discovery sources.",
+        errors
       });
     }
 
     const marketUrl =
       "https://api.dexscreener.com/tokens/v1/solana/" +
-      addresses.join(",");
+      tokenAddresses.join(",");
 
     const pairs = await getJson(marketUrl);
 
     if (!Array.isArray(pairs)) {
       return json({
-        error: "Unexpected market-data response from DexScreener."
+        error: "Unexpected market-data response from DexScreener.",
+        errors
       }, 502);
     }
 
+    // Choisir la meilleure paire disponible pour chaque token.
     const bestPairs = new Map();
 
     for (const pair of pairs) {
       if (
-        pair.chainId !== "solana" ||
-        !pair.baseToken ||
-        !pair.baseToken.address
+        pair?.chainId !== "solana" ||
+        !pair?.baseToken?.address ||
+        !isSolanaAddress(pair.baseToken.address)
       ) {
         continue;
       }
@@ -110,20 +132,17 @@ export const handler = async () => {
       const address = pair.baseToken.address;
       const previous = bestPairs.get(address);
 
-      const currentLiquidity = Number(
-        pair.liquidity?.usd || 0
-      );
-
+      const liquidity = Number(pair.liquidity?.usd || 0);
       const previousLiquidity = previous
         ? Number(previous.liquidity?.usd || 0)
         : -1;
 
-      if (!previous || currentLiquidity > previousLiquidity) {
+      if (!previous || liquidity > previousLiquidity) {
         bestPairs.set(address, pair);
       }
     }
 
-    const tokens = Array.from(bestPairs.values()).sort(
+    const tokens = [...bestPairs.values()].sort(
       (a, b) =>
         Number(b.pairCreatedAt || 0) -
         Number(a.pairCreatedAt || 0)
@@ -132,7 +151,13 @@ export const handler = async () => {
     return json({
       tokens,
       count: tokens.length,
-      source: "DexScreener"
+      source: "DexScreener",
+      discoverySources: results.map((r) => ({
+        name: r.name,
+        count: r.data.length,
+        error: r.error
+      })),
+      errors
     });
   } catch (error) {
     return json({

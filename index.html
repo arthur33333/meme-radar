@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="CngCRdITQGF-uqgsOLWGIaWpcrL_fG4uiTE-DZU_BnI">
   <title>Meme Radar — Solana Meme Coin Tracker</title>
-  <meta name="description" content="Track new Solana meme tokens, prices, liquidity, trading volume, pair age and market activity with Meme Radar.">
+  <meta name="description" content="Track new Solana meme tokens, prices, liquidity, trading volume, holders and market activity with Meme Radar.">
   <meta name="theme-color" content="#0b1020">
   <meta name="robots" content="index, follow">
 
@@ -97,6 +98,11 @@
       border-color: var(--green);
     }
 
+    .button:disabled {
+      opacity: .6;
+      cursor: wait;
+    }
+
     .hero { padding: 40px 0 20px; }
 
     .eyebrow {
@@ -116,7 +122,6 @@
 
     h2 { font-size: 21px; margin: 0; }
     p { color: var(--muted); }
-
     .muted { color: var(--muted); }
 
     .stats {
@@ -270,6 +275,50 @@
       color: var(--muted);
     }
 
+    .holder-box {
+      margin-top: 14px;
+      padding: 12px;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .holder-heading {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .holder-percentage {
+      color: var(--yellow);
+      text-align: right;
+    }
+
+    .holder-bar {
+      height: 7px;
+      margin-top: 9px;
+      overflow: hidden;
+      background: #0b1020;
+      border-radius: 99px;
+    }
+
+    .holder-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--yellow);
+      border-radius: 99px;
+      transition: width .3s ease;
+    }
+
+    .holder-note {
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
     .token-actions {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -278,18 +327,26 @@
     }
 
     .token-actions a {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       text-align: center;
       border: 1px solid var(--border);
       border-radius: 9px;
       padding: 9px 7px;
       font-size: 13px;
       font-weight: 750;
+      overflow-wrap: anywhere;
     }
 
-    .token-actions a.primary-link {
+    .token-actions a.buy-link {
       background: var(--green);
       color: #071a16;
       border-color: var(--green);
+    }
+
+    .token-actions a.pair-link {
+      grid-column: 1 / -1;
     }
 
     .message {
@@ -333,8 +390,8 @@
       .token-grid { grid-template-columns: 1fr; }
       .stats { gap: 9px; }
       .stat { padding: 13px; }
-      .panel { padding: 15px; }
       .hero { padding-top: 28px; }
+      .header-inner { align-items: flex-start; }
     }
   </style>
 </head>
@@ -346,8 +403,11 @@
         <span class="brand-icon">⌁</span>
         <span>MEME RADAR</span>
       </a>
+
       <div>
-        <span class="feed-status" id="headerStatus">Connecting to market feed…</span>
+        <span class="feed-status" id="headerStatus">
+          Connecting to market feed…
+        </span>
         <button class="button button-primary" id="refreshButton" type="button">
           ↻ Refresh
         </button>
@@ -361,7 +421,8 @@
       <h1>Spot the movement.</h1>
       <p>
         Track newly discovered Solana tokens, compare liquidity and trading
-        volume, monitor price changes, and explore token pairs in one dashboard.
+        volume, monitor price changes and holder concentration, and explore
+        token pairs in one dashboard.
       </p>
     </section>
 
@@ -404,9 +465,11 @@
 
     <section class="section">
       <p class="muted">
-        Market data is provided by DexScreener. Newly discovered tokens can be
-        volatile, and displayed data is not investment advice. Always verify
-        liquidity, contract details and trading activity before making a decision.
+        Market data is provided by DexScreener. Holder concentration is
+        estimated from the ten largest token accounts when available.
+        Newly discovered tokens can be volatile. This site is not investment
+        advice. Always verify liquidity, contract details and trading activity
+        before making a decision.
       </p>
     </section>
   </main>
@@ -421,6 +484,7 @@
     "use strict";
 
     const FEED_URL = "/.netlify/functions/latest-tokens";
+    const HOLDERS_URL = "/.netlify/functions/top-holders";
     const REFRESH_INTERVAL = 30000;
 
     const grid = document.getElementById("tokenGrid");
@@ -428,6 +492,7 @@
     const refreshButton = document.getElementById("refreshButton");
 
     let isRefreshing = false;
+    const holderCache = new Map();
 
     function safeNumber(value) {
       if (value === null || value === undefined || value === "") return 0;
@@ -436,26 +501,24 @@
     }
 
     function formatMoney(value) {
-      const n = safeNumber(value);
+      if (value === null || value === undefined || value === "") {
+        return "Unavailable";
+      }
 
+      const n = Number(value);
+      if (!Number.isFinite(n)) return "Unavailable";
       if (n === 0) return "$0";
       if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
       if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
       if (n >= 1e3) return "$" + (n / 1e3).toFixed(2) + "K";
-      if (n >= 1) return "$" + n.toLocaleString("en-US", {
-        maximumFractionDigits: 2
-      });
+      if (n >= 1) {
+        return "$" + n.toLocaleString("en-US", {
+          maximumFractionDigits: 2
+        });
+      }
       if (n >= 0.01) return "$" + n.toFixed(4);
 
       return "$" + n.toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
-    }
-
-    function formatCompact(value) {
-      const n = safeNumber(value);
-      if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
-      if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
-      if (n >= 1e3) return (n / 1e3).toFixed(2) + "K";
-      return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
     }
 
     function formatPercent(value) {
@@ -502,7 +565,9 @@
       if (!token || typeof token !== "object") return null;
 
       const base = token.baseToken || token.token || {};
-      const address = base.address || token.address || token.tokenAddress || "";
+      const address =
+        base.address || token.address || token.tokenAddress || "";
+
       if (!address) return null;
 
       const change = token.priceChange || {};
@@ -511,23 +576,34 @@
       const info = token.info || {};
 
       const dexUrl = safeHttpUrl(token.url) ||
-        "https://dexscreener.com/solana/" + encodeURIComponent(address);
+        "https://dexscreener.com/solana/" +
+        encodeURIComponent(token.pairAddress || address);
+
+      const rawPrice = token.priceUsd ?? token.price ?? null;
 
       return {
         name: base.name || token.name || "Unknown Token",
         symbol: base.symbol || token.symbol || "UNKNOWN",
         address,
-        price: token.priceUsd ?? token.price ?? null,
+        price: rawPrice,
         change24h: safeNumber(change.h24 ?? token.change24h),
         volume24h: safeNumber(volume.h24 ?? token.volume24h),
         liquidity: safeNumber(liquidity.usd ?? token.liquidityUsd),
-        marketCap: safeNumber(token.marketCap ?? token.fdv),
+        marketCap: token.marketCap ?? token.fdv ?? null,
         pairCreatedAt: safeNumber(token.pairCreatedAt),
         image: safeHttpUrl(info.imageUrl || token.imageUrl || ""),
         dexUrl,
         pairAddress: token.pairAddress || "",
         dexId: token.dexId || "Solana DEX"
       };
+    }
+
+    function holderElementId(address) {
+      let hash = 0;
+      for (let i = 0; i < address.length; i++) {
+        hash = ((hash << 5) - hash + address.charCodeAt(i)) | 0;
+      }
+      return "holder-" + Math.abs(hash);
     }
 
     function createTokenCard(token) {
@@ -538,16 +614,23 @@
           : "";
 
       const changeText = formatPercent(token.change24h);
+
       const image = token.image
-        ? `<img class="token-logo" src="${escapeHTML(token.image)}"
-             alt="" loading="lazy"
-             onerror="this.style.display='none'">`
+        ? `<img class="token-logo"
+                src="${escapeHTML(token.image)}"
+                alt=""
+                loading="lazy"
+                onerror="this.style.display='none'">`
         : `<div class="token-logo" aria-hidden="true"></div>`;
 
-      const dexUrl = escapeHTML(token.dexUrl);
       const address = escapeHTML(token.address);
+      const holderId = holderElementId(token.address);
+
       const pairUrl = "https://dexscreener.com/solana/" +
         encodeURIComponent(token.pairAddress || token.address);
+
+      const buyUrl = "https://jup.ag/swap/SOL-" +
+        encodeURIComponent(token.address);
 
       return `
         <article class="token-card">
@@ -555,9 +638,13 @@
             ${image}
             <div class="token-name-wrap">
               <h3 class="token-name">${escapeHTML(token.name)}</h3>
-              <div class="token-symbol">${escapeHTML(token.symbol)} · Solana</div>
+              <div class="token-symbol">
+                ${escapeHTML(token.symbol)} · Solana
+              </div>
             </div>
-            <span class="change-badge ${changeClass}">${changeText}</span>
+            <span class="change-badge ${changeClass}">
+              ${changeText}
+            </span>
           </div>
 
           <div class="metric-label">Current price</div>
@@ -582,23 +669,129 @@
             </div>
           </div>
 
+          <div class="holder-box"
+               data-holder-mint="${address}">
+            <div class="holder-heading">
+              <span>Top 10 holders</span>
+              <span class="holder-percentage"
+                    id="${holderId}">Loading…</span>
+            </div>
+            <div class="holder-bar">
+              <div class="holder-fill"
+                   id="${holderId}-bar"></div>
+            </div>
+            <div class="holder-note">
+              Combined share held by the ten largest token accounts.
+              This is not necessarily ten distinct owners.
+            </div>
+          </div>
+
           <div class="token-age">
             Pair age: ${formatAge(token.pairCreatedAt)}
           </div>
 
           <div class="metric-label">Token address</div>
-          <div class="metric-value" style="margin-top:4px; overflow-wrap:anywhere">
+          <div class="metric-value"
+               style="margin-top:4px;overflow-wrap:anywhere">
             ${address.slice(0, 7)}…${address.slice(-5)}
           </div>
 
           <div class="token-actions">
-            <a class="primary-link" href="${dexUrl}"
-               target="_blank" rel="noopener noreferrer">View on DexScreener ↗</a>
-            <a href="${escapeHTML(pairUrl)}"
-               target="_blank" rel="noopener noreferrer">Open pair ↗</a>
+            <a class="buy-link"
+               href="${buyUrl}"
+               target="_blank"
+               rel="noopener noreferrer">BUY ↗</a>
+
+            <a href="${escapeHTML(token.dexUrl)}"
+               target="_blank"
+               rel="noopener noreferrer">DexScreener ↗</a>
+
+            <a class="pair-link"
+               href="${escapeHTML(pairUrl)}"
+               target="_blank"
+               rel="noopener noreferrer">Open pair ↗</a>
           </div>
         </article>
       `;
+    }
+
+    async function loadHolderPercentage(mint) {
+      if (holderCache.has(mint)) {
+        return holderCache.get(mint);
+      }
+
+      const request = fetch(
+        HOLDERS_URL + "?mint=" + encodeURIComponent(mint),
+        {
+          method: "GET",
+          cache: "no-store",
+          headers: { "Accept": "application/json" }
+        }
+      ).then(async response => {
+        const data = await response.json();
+
+        if (!response.ok || !data.available) {
+          throw new Error(data.error || "Holder data unavailable");
+        }
+
+        const percentage = Number(data.percentage);
+
+        if (!Number.isFinite(percentage) ||
+            percentage < 0 || percentage > 100) {
+          throw new Error("Invalid holder percentage");
+        }
+
+        return percentage;
+      });
+
+      holderCache.set(mint, request);
+
+      try {
+        return await request;
+      } catch (error) {
+        holderCache.delete(mint);
+        throw error;
+      }
+    }
+
+    async function updateHolderCards() {
+      const boxes = [
+        ...document.querySelectorAll("[data-holder-mint]")
+      ];
+
+      // Limit simultaneous requests to reduce RPC rate-limit errors.
+      for (let i = 0; i < boxes.length; i += 3) {
+        const batch = boxes.slice(i, i + 3);
+
+        await Promise.all(batch.map(async box => {
+          const mint = box.dataset.holderMint;
+          const id = holderElementId(mint);
+          const label = document.getElementById(id);
+          const bar = document.getElementById(id + "-bar");
+
+          if (!label || !bar) return;
+
+          try {
+            const percentage = await loadHolderPercentage(mint);
+
+            label.textContent = percentage.toFixed(2) + "%";
+            bar.style.width = percentage + "%";
+
+            bar.style.background = percentage >= 50
+              ? "var(--red)"
+              : percentage >= 25
+                ? "var(--yellow)"
+                : "var(--green)";
+
+            label.title =
+              "Share in the ten largest token accounts";
+          } catch (error) {
+            label.textContent = "Unavailable";
+            bar.style.width = "0%";
+            label.title = error.message || "Holder data unavailable";
+          }
+        }));
+      }
     }
 
     function showError(text) {
@@ -606,6 +799,7 @@
       message.textContent = text;
       document.getElementById("headerStatus").textContent = "Feed error";
       document.getElementById("statStatus").textContent = "Error";
+      document.getElementById("statStatus").className = "stat-value red";
     }
 
     async function refreshFeed() {
@@ -616,11 +810,14 @@
       refreshButton.textContent = "↻ Loading…";
 
       try {
-        const response = await fetch(FEED_URL + "?_=" + Date.now(), {
-          method: "GET",
-          cache: "no-store",
-          headers: { "Accept": "application/json" }
-        });
+        const response = await fetch(
+          FEED_URL + "?_=" + Date.now(),
+          {
+            method: "GET",
+            cache: "no-store",
+            headers: { "Accept": "application/json" }
+          }
+        );
 
         if (!response.ok) {
           throw new Error("Feed returned HTTP " + response.status);
@@ -649,38 +846,53 @@
         if (!tokens.length) {
           grid.innerHTML = `
             <div class="empty-state">
-              No tokens were returned. The feed responded, but no usable token
-              pairs were found.
+              No tokens were returned. The feed responded, but no usable
+              token pairs were found.
             </div>`;
+
           document.getElementById("statTokens").textContent = "0";
           document.getElementById("statVolume").textContent = "$0";
           document.getElementById("statPositive").textContent = "0";
           document.getElementById("statStatus").textContent = "Empty";
-          message.className = "message";
-          message.textContent = "The feed is reachable, but it contains no displayable tokens.";
+          document.getElementById("statStatus").className = "stat-value yellow";
           document.getElementById("headerStatus").textContent = "No tokens";
           document.getElementById("lastUpdated").textContent =
             "Checked " + new Date().toLocaleTimeString();
+
+          message.className = "message";
+          message.textContent =
+            "The feed is reachable, but it contains no displayable tokens.";
           return;
         }
 
         grid.innerHTML = tokens.map(createTokenCard).join("");
 
+        // Fetch the Top 10 holder percentage for each displayed token.
+        updateHolderCards();
+
         const totalVolume = tokens.reduce(
           (sum, token) => sum + token.volume24h, 0
         );
-        const positive = tokens.filter(token => token.change24h > 0).length;
+
+        const positive = tokens.filter(
+          token => token.change24h > 0
+        ).length;
 
         document.getElementById("statTokens").textContent =
           String(tokens.length);
+
         document.getElementById("statVolume").textContent =
           formatMoney(totalVolume);
+
         document.getElementById("statPositive").textContent =
           String(positive);
+
         document.getElementById("statStatus").textContent = "Live";
         document.getElementById("statStatus").className = "stat-value green";
+
         document.getElementById("headerStatus").textContent =
           "Live · " + tokens.length + " tokens";
+
         document.getElementById("lastUpdated").textContent =
           "Updated " + new Date().toLocaleTimeString();
 
@@ -697,12 +909,10 @@
           (error.message || "")
         );
 
-        if (!grid.children.length) {
-          grid.innerHTML = `
-            <div class="empty-state">
-              The token feed is temporarily unavailable. Please refresh the page.
-            </div>`;
-        }
+        grid.innerHTML = `
+          <div class="empty-state">
+            The token feed is temporarily unavailable. Please refresh the page.
+          </div>`;
       } finally {
         isRefreshing = false;
         refreshButton.disabled = false;

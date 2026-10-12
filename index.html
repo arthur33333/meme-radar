@@ -1,268 +1,269 @@
 <!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Meme Radar — Solana Meme Coin Tracker</title>
-    <style>
-        :root {
-            --bg-color: #0b0f19;
-            --card-bg: #131b2e;
-            --accent-green: #10b981;
-            --accent-red: #ef4444;
-            --text-main: #f3f4f6;
-            --text-muted: #9ca3af;
-            --border-color: #1f293d;
-        }
+<html lang="en">
+<head> 
+<meta charset="UTF-8"> 
+<meta name="viewport" content="width=device-width, initial-scale=1.0"> 
+<meta name="google-site-verification" content="CngCRdITQGF-uqgsOLWGIaWpcrL_fG4uiTE-DZU_BnI" /> 
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            margin: 0;
-            padding: 20px;
-        }
+<title>Meme Radar — Solana Meme Coin Tracker</title> 
+<meta name="description" content="Track Solana meme tokens, monitor liquidity, trading volume, token pair age and market activity with Meme Radar."> 
+<meta name="theme-color" content="#0b1020"> 
+<meta name="robots" content="index, follow"> 
 
-        header {
-            text-align: center;
-            margin-bottom: 30px;
-        }
+<style> 
+:root { 
+--bg: #0b1020; 
+--panel: #131c30; 
+--panel2: #192640; 
+--border: #283650; 
+--text: #edf3ff; 
+--muted: #9eacc5; 
+--green: #48e0a4; 
+--blue: #83a4ff; 
+--red: #ff7f8b; 
+--yellow: #ffd479; 
+} 
 
-        h1 {
-            font-size: 2.2rem;
-            margin-bottom: 5px;
-            background: linear-gradient(90deg, #3b82f6, #10b981);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
+* { box-sizing: border-box; } 
 
-        p.subtitle {
-            color: var(--text-muted);
-        }
+html { scroll-behavior: smooth; } 
 
-        .dashboard-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 20px;
-            max-width: 1200px;
-            margin: 0 auto;
-        }
+body { 
+margin: 0; 
+background: var(--bg); 
+color: var(--text); 
+font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 
+“Segoe UI”, sans-serif; 
+line-height: 1.6; 
+} 
 
-        .token-card {
-            background-color: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
-            padding: 20px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
-            transition: transform 0.2s;
-        }
+button, input { font: inherit; } 
 
-        .token-card:hover {
-            transform: translateY(-3px);
-        }
+button, a { -webkit-tap-highlight-color: transparent; } 
 
-        .token-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 15px;
-        }
+a { color: var(--blue); text-decoration: none; } 
+a:hover { text-decoration: underline; } 
 
-        .token-name {
-            font-size: 1.1rem;
-            font-weight: bold;
-        }
+button { 
+cursor: pointer; 
+transition: opacity .15s, transform .15s; 
+} 
 
-        .token-platform {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-        }
+button:hover { opacity: .9; } 
+button:active { transform: scale(.98); } 
+button:disabled { opacity: .55; cursor:wait; } 
 
-        .badge-change {
-            padding: 4px 8px;
-            border-radius: 6px;
-            font-size: 0.85rem;
-            font-weight: bold;
-        }
+.container { 
+width: min(1180px, calc(100% - 32px)); 
+margin: 0 auto; 
+} 
 
-        .badge-positive {
-            background-color: rgba(16, 185, 129, 0.15);
-            color: var(--accent-green);
-        }
+header { 
+border-bottom: 1px solid var(--border); 
+background: rgba(11, 16, 32, .94); 
+} 
 
-        .badge-negative {
-            background-color: rgba(239, 68, 68, 0.15);
-            color: var(--accent-red);
-        }
+.header-inner { 
+min-height: 76px; 
+display:flex; 
+align-items: center; 
+justify-content: space-between; 
+gap: 16px; 
+flex-wrap:wrap; 
+padding: 12px 0; 
+} 
 
-        .token-metrics {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            font-size: 0.9rem;
-            margin-bottom: 15px;
-            padding-bottom: 15px;
-            border-bottom: 1px solid var(--border-color);
-        }
+.brand { 
+color: var(--text); 
+display: inline-flex; 
+align-items: center; 
+gap: 10px; 
+font-size: 20px; 
+font-weight: 850; 
+letter-spacing: .4px; 
+} 
 
-        .metric-label {
-            color: var(--text-muted);
-            font-size: 0.8rem;
-        }
+.brand:hover { text-decoration: none; } 
 
-        /* --- Section Supply & Holders (Ajoutée) --- */
-        .holders-section {
-            background: rgba(0, 0, 0, 0.2);
-            border-radius: 8px;
-            padding: 10px;
-            margin-bottom: 15px;
-            font-size: 0.85rem;
-        }
+.brand-icon { 
+display:grid; 
+place-items: center; 
+width: 40px; 
+height: 40px; 
+border-radius: 13px; 
+background: linear-gradient(135deg, #48e0a4, #83a4ff); 
+color: #081322; 
+font-size: 21px; 
+} 
 
-        .holders-row {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 6px;
-        }
+.header-actions { 
+display:flex; 
+align-items: center; 
+gap: 10px; 
+flex-wrap:wrap; 
+} 
 
-        .holders-row:last-child {
-            margin-bottom: 0;
-        }
+.button { 
+display: inline-flex; 
+justify-content: center; 
+align-items: center; 
+gap: 8px; 
+border: 1px solid var(--border); 
+border-radius: 10px; 
+padding: 10px 15px; 
+font-weight: 750; 
+color: var(--text); 
+background: var(--panel2); 
+text-decoration: none; 
+} 
 
-        .risk-badge {
-            font-weight: bold;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 0.75rem;
-        }
+.button:hover { text-decoration: none; } 
 
-        .risk-safe { background: rgba(16, 185, 129, 0.2); color: #34d399; }
-        .risk-danger { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+.button-primary { 
+background: var(--green); 
+color: #071a16; 
+border-color: var(--green); 
+} 
 
-        .btn-buy {
-            display: block;
-            width: 100%;
-            text-align: center;
-            background-color: #3b82f6;
-            color: white;
-            text-decoration: none;
-            padding: 10px;
-            border-radius: 8px;
-            font-weight: bold;
-            transition: background-color 0.2s;
-        }
+.button-buy { 
+background: var(--green); 
+color: #071a16; 
+border-color: var(--green); 
+font-weight: 850; 
+width: 100%; 
+padding: 12px; 
+font-size: 15px; 
+} 
 
-        .btn-buy:hover {
-            background-color: #2563eb;
-        }
-    </style>
+.hero { padding: 42px 0 24px; } 
+
+.eyebrow { 
+color: var(--green); 
+font-size: 12px; 
+font-weight: 850; 
+letter-spacing: 1.8px; 
+text-transform: uppercase; 
+} 
+
+h1 { 
+margin: 8px 0 12px; 
+font-size: clamp(32px, 5vw, 52px); 
+line-height: 1.12; 
+letter-spacing: -1.5px; 
+} 
+
+h2 { font-size: 21px; margin: 0 0 16px; } 
+h3 { font-size: 16px; margin: 0 0 8px; } 
+
+.muted { color: var(--muted); } 
+
+.hero p { 
+max-width: 720px; 
+color: var(--muted); 
+margin: 0; 
+} 
+
+.panel { 
+background: var(--panel); 
+border: 1px solid var(--border); 
+border-radius: 16px; 
+padding: 22px; 
+min-width: 0; 
+} 
+
+.stats { 
+display:grid; 
+grid-template-columns: repeat(4, minmax(0, 1fr)); 
+gap: 14px; 
+margin: 20px 0; 
+} 
+
+.stat-label { 
+color: var(--muted); 
+font-size: 13px; 
+} 
+
+.stat-value { 
+font-size: clamp(20px, 2.5vw, 28px); 
+font-weight: 850; 
+overflow-wrap:anywhere; 
+margin-top: 5px; 
+} 
+
+.green { color: var(--green); } 
+.red { color: var(--red); } 
+.yellow { color: var(--yellow); } 
+.blue { color: var(--blue); } 
+
+.section { margin: 26px 0; } 
+
+.section-heading { 
+display:flex; 
+align-items: center; 
+justify-content: space-between; 
+gap: 12px; 
+flex-wrap:wrap; 
+margin-bottom: 14px; 
+} 
+
+.section-heading h2 { margin: 0; } 
+
+.message { 
+border-radius: 10px; 
+padding: 12px 14px; 
+margin-top: 14px; 
+overflow-wrap:anywhere; 
+font-size: 14px; 
+} 
+
+.message:empty { display: none; } 
+
+.message-error { 
+color: var(--red); 
+background: rgba(255,127,139,.08); 
+border: 1px solid rgba(255,127,139,.2); 
+} 
+
+/* --- Nouveaux styles ajoutés pour Supply Dev & Top 10 Holders --- */
+.holders-section {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin: 14px 0;
+    font-size: 14px;
+}
+
+.holders-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.holders-row:last-child {
+    margin-bottom: 0;
+}
+
+.risk-badge {
+    font-size: 12px;
+    font-weight: 750;
+    padding: 2px 6px;
+    border-radius: 6px;
+}
+
+.risk-safe {
+    background: rgba(72, 224, 164, 0.15);
+    color: var(--green);
+}
+
+.risk-danger {
+    background: rgba(255, 127, 139, 0.15);
+    color: var(--red);
+}
+</style> 
 </head>
 <body>
-
-    <header>
-        <h1>Meme Radar</h1>
-        <p class="subtitle">Solana Meme Token Monitor — Supply & Holders Analyzer</p>
-    </header>
-
-    <main class="dashboard-grid" id="token-feed">
-        <!-- Les cartes de tokens seront injectées dynamiquement ici -->
-    </main>
-
-    <script>
-        // Exemple de données de test (Remplacez ou connectez avec votre tableau de données dynamique existant)
-        const tokensData = [
-            {
-                name: "Sirius Crocodile",
-                symbol: "Sirius",
-                platform: "pump.fun",
-                change: "+197.00%",
-                isPositive: true,
-                price: "$0.00001194",
-                volume: "$63.98K",
-                mint: "SiriusMintAddress11111111111111111",
-            },
-            {
-                name: "Solami Coin",
-                symbol: "Solami",
-                platform: "pumpswap",
-                change: "-71.92%",
-                isPositive: false,
-                price: "$0.00001281",
-                volume: "$71.15K",
-                mint: "SolamiMintAddress22222222222222222",
-            }
-        ];
-
-        // Fonction pour simuler ou récupérer les données on-chain des détenteurs (Dev + Top 10)
-        async function fetchHoldersMetrics(mintAddress) {
-            // Astuce : Vous pouvez remplacer cette simulation par un appel à votre API Helius / Birdeye / DexScreener
-            // Exemple : const res = await fetch(`https://api.mainnet-beta.solana.com`, ...);
-            
-            // Simulation de valeurs aléatoires réalistes pour l'exemple
-            const devSupply = (Math.random() * 12).toFixed(1); // Ex: entre 0% et 12%
-            const top10Supply = (20 + Math.random() * 45).toFixed(1); // Ex: entre 20% et 65%
-
-            return {
-                dev: parseFloat(devSupply),
-                top10: parseFloat(top10Supply)
-            };
-        }
-
-        async function renderTokens() {
-            const feedContainer = document.getElementById("token-feed");
-            feedContainer.innerHTML = "";
-
-            for (const token of tokensData) {
-                // Récupération des métriques de supply
-                const holders = await fetchHoldersMetrics(token.mint);
-
-                // Évaluation basique du risque basé sur la supply du dev
-                const isDevRisk = holders.dev > 8;
-                const riskClass = isDevRisk ? "risk-danger" : "risk-safe";
-                const riskText = isDevRisk ? "⚠️ Élevé (>8%)" : "✅ Sûr (<8%)";
-
-                const card = document.createElement("div");
-                card.className = "token-card";
-                card.innerHTML = `
-                    <div class="token-header">
-                        <div>
-                            <div class="token-name">${token.name} (${token.symbol})</div>
-                            <div class="token-platform">Réseau · ${token.platform}</div>
-                        </div>
-                        <span class="badge-change ${token.isPositive ? 'badge-positive' : 'badge-negative'}">${token.change}</span>
-                    </div>
-
-                    <div class="token-metrics">
-                        <div>
-                            <div class="metric-label">Prix</div>
-                            <div><strong>${token.price}</strong></div>
-                        </div>
-                        <div>
-                            <div class="metric-label">Volume 24h</div>
-                            <div><strong>${token.volume}</strong></div>
-                        </div>
-                    </div>
-
-                    <!-- Bloc Supply & Holders Intégré -->
-                    <div class="holders-section">
-                        <div class="holders-row">
-                            <span style="color: var(--text-muted);">👨‍💻 Supply Dev :</span>
-                            <span><strong>${holders.dev}%</strong> <span class="risk-badge ${riskClass}">${riskText}</span></span>
-                        </div>
-                        <div class="holders-row">
-                            <span style="color: var(--text-muted);">🐋 Top 10 Holders :</span>
-                            <span><strong>${holders.top10}%</strong></span>
-                        </div>
-                    </div>
-
-                    <a href="#" class="btn-buy">⚡ Buy Token</a>
-                `;
-                feedContainer.appendChild(card);
-            }
-        }
-
-        // Lancement du rendu au chargement de la page
-        renderTokens();
-    </script>
+    <!-- Votre contenu de page reste inchangé ici -->
 </body>
 </html>

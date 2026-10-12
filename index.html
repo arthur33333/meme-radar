@@ -1,1365 +1,344 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080d18">
-  <meta name="description" content="Track Solana meme tokens, price charts, liquidity, volume, market movements and holder concentration with Meme Radar.">
-  <title>Meme Radar — Solana Token Monitor</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Meme Radar — Solana Meme Token Monitor</title>
+  <meta name="description" content="Monitor Solana meme tokens, explore market activity, compare liquidity and trading volume, and analyze token pairs with Meme Radar.">
+  <meta name="theme-color" content="#090b12">
+  <meta name="robots" content="index,follow">
+
+  <link rel="canonical" href="https://memes-radar.netlify.app/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='85'%3E%F0%9F%93%A1%3C/text%3E%3C/svg%3E">
 
   <style>
     :root {
       color-scheme: dark;
-      --bg: #080d18;
-      --panel: #111a2b;
-      --panel2: #172238;
-      --border: #26344d;
-      --text: #f3f6ff;
-      --muted: #94a4bf;
-      --green: #39e6a3;
-      --red: #ff6685;
-      --blue: #70a7ff;
+      --bg: #090b12;
+      --panel: #111521;
+      --panel2: #171d2c;
+      --border: #283047;
+      --text: #f3f5ff;
+      --muted: #9ba6bd;
+      --purple: #9275ff;
+      --cyan: #5be7d1;
+      --green: #46dda0;
+      --red: #ff7189;
+      --radius: 16px;
     }
 
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
 
     body {
       margin: 0;
-      background: var(--bg);
+      background:
+        radial-gradient(ellipse at 10% 0%, #30205b55, transparent 38%),
+        radial-gradient(ellipse at 90% 5%, #104f5050, transparent 30%),
+        var(--bg);
       color: var(--text);
-      font-family: Arial, Helvetica, sans-serif;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+      line-height: 1.55;
     }
 
     a { color: inherit; text-decoration: none; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
 
-    button, input, select { font: inherit; }
+    .container {
+      width: min(1180px, calc(100% - 32px));
+      margin: auto;
+    }
 
     header {
-      padding: 20px 4%;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #090b12eF;
+      backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      min-height: 70px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 15px;
-      flex-wrap: wrap;
+      gap: 16px;
     }
 
     .brand {
-      font-size: 23px;
-      font-weight: 900;
-      letter-spacing: -.8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 20px;
+      font-weight: 850;
+      letter-spacing: -.6px;
     }
 
-    .brand span { color: var(--green); }
+    .brand-icon {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--purple), #54e8cf);
+      color: #090b12;
+      font-size: 22px;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
 
     .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       color: var(--muted);
       font-size: 12px;
     }
 
-    main {
-      width: min(1600px, 96%);
-      margin: 24px auto;
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px #46dda077;
     }
+
+    .dot.error { background: var(--red); box-shadow: none; }
+    .dot.loading { background: #ffc66d; box-shadow: none; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 15px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel2);
+      color: var(--text);
+      font-weight: 700;
+      transition: transform .15s, border-color .15s;
+    }
+
+    .btn:hover { transform: translateY(-1px); border-color: var(--purple); }
+
+    .btn-primary {
+      color: #080b12;
+      border-color: transparent;
+      background: linear-gradient(110deg, #a18aff, #63ead5);
+    }
+
+    .btn-small { padding: 7px 10px; font-size: 12px; }
+    main { padding: 38px 0 60px; }
 
     .hero {
-      padding: 25px;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      background: linear-gradient(120deg, #14233b, #0e1728);
+      padding: 26px 0 32px;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      align-items: center;
+      gap: 30px;
     }
 
-    .hero h1 {
-      margin: 0 0 10px;
-      font-size: clamp(27px, 4vw, 40px);
+    .eyebrow {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
     }
 
-    .hero p {
-      color: var(--muted);
-      line-height: 1.6;
-      margin: 0;
+    h1 {
+      margin: 12px 0;
+      max-width: 700px;
+      font-size: clamp(36px, 5vw, 58px);
+      line-height: 1.05;
+      letter-spacing: -2.5px;
     }
+
+    .gradient-text {
+      color: transparent;
+      background: linear-gradient(100deg, #ad96ff, #5ce7d1);
+      background-clip: text;
+      -webkit-background-clip: text;
+    }
+
+    .hero p { max-width: 630px; color: var(--muted); }
+
+    .hero-card {
+      padding: 23px;
+      border: 1px solid #8b78e455;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #1c2034, #111521);
+    }
+
+    .hero-card .big { font-size: 28px; font-weight: 850; }
+    .hero-card p { margin-bottom: 0; font-size: 13px; }
 
     .stats {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-      margin: 20px 0;
+      gap: 14px;
+      margin-bottom: 32px;
     }
 
-    .stat {
-      padding: 15px;
+    .stat, .panel {
       border: 1px solid var(--border);
-      background: var(--panel);
-      border-radius: 12px;
-      min-width: 0;
+      border-radius: var(--radius);
+      background: linear-gradient(145deg, #151a28, #10131d);
     }
 
-    .stat-label {
-      color: var(--muted);
-      font-size: 12px;
-      margin-bottom: 8px;
+    .stat { padding: 19px; min-width: 0; }
+    .stat-label { color: var(--muted); font-size: 12px; }
+    .stat-value { margin-top: 7px; font-size: 25px; font-weight: 850; overflow-wrap: anywhere; }
+    .stat-sub { color: var(--muted); font-size: 11px; margin-top: 4px; }
+
+    .section-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 36px 0 16px;
     }
 
-    .stat-value {
-      font-size: 21px;
-      font-weight: 800;
-      overflow-wrap: anywhere;
-    }
+    h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
+    .subheading { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+    .panel { padding: 20px; }
 
-    .toolbar {
+    .feed-toolbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
+      margin-bottom: 16px;
       flex-wrap: wrap;
-      margin: 24px 0 14px;
     }
 
-    .toolbar h2 { margin: 0; font-size: 20px; }
+    .feed-note { color: var(--muted); font-size: 12px; }
+    .table-wrap { overflow-x: auto; }
 
-    .refresh, .secondary-button {
-      padding: 10px 14px;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      color: var(--text);
-      background: var(--panel2);
-      cursor: pointer;
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 740px;
+      text-align: left;
+    }
+
+    th {
+      padding: 12px 10px;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .7px;
+      border-bottom: 1px solid var(--border);
       font-weight: 700;
     }
 
-    #feed {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
+    td {
+      padding: 14px 10px;
+      border-bottom: 1px solid #252b3b;
+      font-size: 13px;
     }
 
-    .token-card {
-      min-width: 0;
-      padding: 13px;
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      background: var(--panel);
-      display: flex;
-      flex-direction: column;
-      gap: 11px;
-    }
-
-    .token-head {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      min-width: 0;
-    }
-
-    .token-logo {
-      width: 38px;
-      height: 38px;
-      flex: 0 0 38px;
-      object-fit: cover;
-      border-radius: 50%;
-      background: var(--panel2);
-    }
-
-    .token-title { flex: 1; min-width: 0; }
+    tbody tr:hover { background: #ffffff05; }
+    tbody tr:last-child td { border-bottom: 0; }
 
     .token-name {
-      font-weight: 800;
-      overflow-wrap: anywhere;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 180px;
     }
 
-    .token-symbol {
-      color: var(--muted);
-      font-size: 12px;
-      margin-top: 4px;
-    }
-
-    .change {
-      padding: 6px 7px;
-      border-radius: 7px;
-      font-size: 11px;
-      font-weight: 800;
-      white-space: nowrap;
-    }
-
-    .positive { color: var(--green); background: #12382f; }
-    .negative { color: var(--red); background: #3b1c2b; }
-    .neutral { color: var(--muted); background: var(--panel2); }
-
-    .price {
-      font-size: 22px;
-      font-weight: 900;
-      overflow-wrap: anywhere;
-    }
-
-    .mini-chart {
-      display: block;
-      width: 100%;
-      height: 76px;
-      border-radius: 8px;
-      background: #0c1423;
-      cursor: pointer;
-    }
-
-    .mini-placeholder {
-      height: 76px;
+    .token-avatar {
       display: grid;
       place-items: center;
-      border-radius: 8px;
-      background: #0c1423;
-      color: var(--muted);
-      font-size: 11px;
+      width: 37px;
+      height: 37px;
+      flex-shrink: 0;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #3c315f, #164a4a);
+      font-size: 16px;
+      font-weight: 800;
     }
 
-    .metrics {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
+    .token-title { font-weight: 800; overflow-wrap: anywhere; }
+    .token-symbol { color: var(--muted); font-size: 11px; }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+    .muted { color: var(--muted); }
 
-    .metric {
-      min-width: 0;
-      background: #0c1423;
-      border-radius: 8px;
-      padding: 9px;
-    }
-
-    .metric-label {
-      color: var(--muted);
-      font-size: 10px;
-      margin-bottom: 5px;
-    }
-
-    .metric-value {
-      font-size: 12px;
-      font-weight: 700;
-      overflow-wrap: anywhere;
-    }
-
-    .holder-box {
-      padding: 9px;
-      background: #0c1423;
-      border-radius: 8px;
-      font-size: 11px;
-      line-height: 1.8;
-      overflow-wrap: anywhere;
-    }
-
-    .holder-box span { color: var(--muted); }
-
-    .token-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .small-link {
-      color: var(--blue);
-      font-size: 11px;
-      overflow-wrap: anywhere;
-    }
-
-    .actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: auto;
-    }
-
-    .buy, .chart-button {
-      display: block;
-      width: 100%;
-      text-align: center;
-      border: 0;
-      border-radius: 8px;
-      padding: 11px 8px;
-      font-size: 12px;
-      font-weight: 900;
-      cursor: pointer;
-    }
-
-    .buy {
-      color: #06140f;
-      background: var(--green);
-    }
-
-    .buy:hover { filter: brightness(1.1); }
-
-    .chart-button {
-      color: var(--text);
-      background: var(--panel2);
-      border: 1px solid var(--border);
-    }
-
-    button:disabled {
-      opacity: .55;
-      cursor: wait;
-    }
+    .row-actions { display: flex; gap: 6px; align-items: center; }
 
     .message {
-      padding: 22px;
-      color: var(--muted);
+      padding: 16px;
       border: 1px solid var(--border);
       border-radius: 12px;
-      background: var(--panel);
-      grid-column: 1 / -1;
-      text-align: center;
-      line-height: 1.6;
-    }
-
-    footer {
-      padding: 25px 4%;
       color: var(--muted);
-      font-size: 12px;
-      text-align: center;
-      border-top: 1px solid var(--border);
-      margin-top: 35px;
-      line-height: 1.7;
-    }
-
-    /* Full chart modal */
-    .chart-modal {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 15px;
-      background: rgba(0, 0, 0, .82);
-    }
-
-    .chart-modal.open { display: flex; }
-
-    .chart-panel {
-      width: min(1150px, 100%);
-      max-height: 95vh;
-      overflow: auto;
-      border: 1px solid var(--border);
-      border-radius: 15px;
-      background: #0c1423;
-      padding: 18px;
-    }
-
-    .chart-modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-      margin-bottom: 15px;
-    }
-
-    .chart-modal-header h2 {
-      margin: 0 0 7px;
-      font-size: 22px;
+      background: #0d111b;
+      font-size: 13px;
       overflow-wrap: anywhere;
     }
 
-    .chart-meta {
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.7;
+    .message.error {
+      color: #ffb2bf;
+      border-color: #713347;
+      background: #35172255;
     }
 
-    .close-chart {
-      color: white;
-      background: #253149;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      cursor: pointer;
+    .message.success {
+      color: #9bf3ce;
+      border-color: #245e4d;
     }
 
-    .chart-controls {
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .input-row {
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
+      gap: 10px;
+      margin-top: 15px;
     }
 
-    .chart-controls button {
-      color: var(--text);
-      background: var(--panel2);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 8px 12px;
-      cursor: pointer;
-    }
-
-    .chart-controls button.active {
-      color: #06140f;
-      background: var(--green);
-    }
-
-    #detailChart {
+    input {
       width: 100%;
-      height: 440px;
-      position: relative;
-      background: #0b1220;
-      border-radius: 8px;
-    }
-
-    .chart-note {
-      color: var(--muted);
-      font-size: 11px;
-      line-height: 1.6;
-      margin-top: 10px;
-    }
-
-    .buy-status {
-      padding: 12px;
-      margin-top: 12px;
+      min-width: 0;
+      padding: 12px 13px;
+      color: var(--text);
+      background: #0b0e17;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.6;
-      overflow-wrap: anywhere;
-      display: none;
+      border-radius: 10px;
+      outline: none;
     }
 
-    .buy-status.show { display: block; }
+    input:focus { border-color: var(--purple); }
+    .field-label { color: var(--muted); font-size: 12px; }
+    .result-title { font-size: 21px; font-weight: 850; margin-bottom: 4px; }
 
-    @media (max-width: 1200px) {
-      #feed { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 17px;
     }
 
-    @media (max-width: 850px) {
-      #feed { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      #detailChart { height: 360px; }
+    .result-item {
+      padding: 13px;
+      background: #0c101a;
+      border: 1px solid #252b3b;
+      border-radius: 11px;
+      min-width: 0;
     }
-
-    @media (max-width: 520px) {
-      main { width: 94%; }
-      #feed { grid-template-columns: 1fr; }
-      .hero { padding: 18px; }
-      .stats { gap: 8px; }
-      .stat { padding: 12px; }
-      .stat-value { font-size: 18px; }
-      #detailChart { height: 300px; }
-      .chart-panel { padding: 12px; }
-    }
-  </style>
-</head>
-
-<body>
-  <header>
-    <a class="brand" href="/">⌁ MEME <span>RADAR</span></a>
-    <div class="status" id="feedStatus">Connecting to token feed…</div>
-  </header>
-
-  <main>
-    <section class="hero">
-      <h1>Solana Meme Token Monitor</h1>
-      <p>
-        Track Solana meme tokens, price movements, liquidity, trading volume,
-        market capitalization and holder concentration in one dashboard.
-      </p>
-    </section>
-
-    <section class="stats">
-      <div class="stat">
-        <div class="stat-label">Tokens in feed</div>
-        <div class="stat-value" id="tokenCount">—</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Combined 24h volume</div>
-        <div class="stat-value" id="totalVolume">—</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Positive movers</div>
-        <div class="stat-value" id="positiveCount">—</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Feed status</div>
-        <div class="stat-value" id="statusValue">Loading</div>
-      </div>
-    </section>
-
-    <div class="toolbar">
-      <h2>Live token feed</h2>
-      <button class="refresh" id="refreshButton" type="button">↻ Refresh</button>
-    </div>
-
-    <section id="feed">
-      <div class="message">Loading tokens…</div>
-    </section>
-  </main>
-
-  <footer>
-    Meme Radar is an informational dashboard, not financial advice.
-    Token charts and market data can be delayed or incomplete.
-    Always verify the token mint address before making a transaction.
-  </footer>
-
-  <!-- Full chart modal -->
-  <div class="chart-modal" id="chartModal" role="dialog"
-       aria-modal="true" aria-labelledby="detailTitle">
-    <div class="chart-panel">
-      <div class="chart-modal-header">
-        <div>
-          <h2 id="detailTitle">Token chart</h2>
-          <div class="chart-meta" id="detailMeta">Loading chart data…</div>
-        </div>
-        <button class="close-chart" id="closeChart" type="button">✕ Close</button>
-      </div>
-
-      <div class="chart-controls">
-        <button type="button" data-period="minute" data-aggregate="1">1m</button>
-        <button type="button" data-period="minute" data-aggregate="5" class="active">5m</button>
-        <button type="button" data-period="minute" data-aggregate="15">15m</button>
-        <button type="button" data-period="hour" data-aggregate="1">1h</button>
-        <button type="button" data-period="hour" data-aggregate="4">4h</button>
-        <button type="button" data-period="day" data-aggregate="1">1D</button>
-      </div>
-
-      <div id="detailChart"></div>
-      <div class="chart-note" id="chartNote">
-        Candlestick data is provided by GeckoTerminal. Some new or illiquid
-        pairs may not have enough historical data.
-      </div>
-    </div>
-  </div>
-
-  <script type="module">
-    import {
-      createChart,
-      CandlestickSeries,
-      LineSeries
-    } from "https://esm.sh/lightweight-charts@5.0.8";
-
-    import {
-      VersionedTransaction
-    } from "https://esm.sh/@solana/web3.js@1.98.4";
-
-    const FEED_URL = "/.netlify/functions/latest-tokens";
-    const HOLDERS_URL = "/.netlify/functions/top-holders";
-    const ORDER_URL = "/.netlify/functions/jupiter-order";
-    const EXECUTE_URL = "/.netlify/functions/jupiter-execute";
-
-    const SOL_MINT = "So11111111111111111111111111111111111111112";
-    const REFERRAL_ACCOUNT =
-      "38qTSBmBZY5UmHw4pBRF1bU2pgJMUr1P8u8HzQuGoPUsvg";
-
-    /*
-      Keep the referral account configured in the Netlify order function
-      exactly the same as the active Jupiter referral account.
-    */
-
-    const feed = document.getElementById("feed");
-    const feedStatus = document.getElementById("feedStatus");
-    const refreshButton = document.getElementById("refreshButton");
-
-    const holderCache = new Map();
-    const candleCache = new Map();
-    const tokenByMint = new Map();
-
-    let currentToken = null;
-    let detailChart = null;
-    let detailSeries = null;
-    let resizeObserver = null;
-    let chartRequestNumber = 0;
-
-    function escapeHTML(value) {
-      return String(value ?? "").replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      }[char]));
-    }
-
-    function validAddress(value) {
-      return typeof value === "string" &&
-        /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
-    }
-
-    function numberValue(value) {
-      const n = Number(value);
-      return Number.isFinite(n) ? n : 0;
-    }
-
-    function money(value) {
-      const n = numberValue(value);
-      if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
-      if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
-      if (n >= 1e3) return "$" + (n / 1e3).toFixed(2) + "K";
-
-      return "$" + n.toLocaleString("en-US", {
-        maximumFractionDigits: 4
-      });
-    }
-
-    function priceFormat(value) {
-      const n = Number(value);
-      if (!Number.isFinite(n)) return "N/A";
-      if (n === 0) return "$0";
-
-      return "$" + n.toLocaleString("en-US", {
-        maximumSignificantDigits: 7
-      });
-    }
-
-    function ageFormat(timestamp) {
-      if (!timestamp) return "Unknown";
-
-      const value = Number(timestamp);
-      const milliseconds = value < 1e12 ? value * 1000 : value;
-      const date = new Date(milliseconds);
-
-      if (Number.isNaN(date.getTime())) return "Unknown";
-
-      const hours = Math.max(0, Math.floor(
-        (Date.now() - date.getTime()) / 3600000
-      ));
-
-      if (hours < 24) return hours + "h";
-      if (hours < 720) return Math.floor(hours / 24) + "d";
-
-      return Math.floor(hours / 720) + "mo";
-    }
-
-    function normalizeToken(pair) {
-      const token = pair.baseToken || {};
-
-      return {
-        mint: token.address || "",
-        name: token.name || "Unknown token",
-        symbol: token.symbol || "???",
-        price: pair.priceUsd,
-        change: pair.priceChange?.h24,
-        volume: pair.volume?.h24,
-        liquidity: pair.liquidity?.usd,
-        marketCap: pair.marketCap ?? pair.fdv,
-        age: pair.pairCreatedAt,
-        dex: pair.dexId || "Unknown DEX",
-        chart: pair.url || "",
-        image: pair.info?.imageUrl || "",
-        pairAddress: pair.pairAddress || ""
-      };
-    }
-
-    /*
-      OHLCV source: GeckoTerminal public API.
-      The pair address is the pool address, not the token mint.
-    */
-    async function getCandles(token, period = "minute", aggregate = "5") {
-      if (!token?.pairAddress || !validAddress(token.pairAddress)) {
-        throw new Error("The token feed did not provide a valid pool address.");
-      }
-
-      const key = `${token.pairAddress}:${period}:${aggregate}`;
-
-      const cached = candleCache.get(key);
-      if (cached && Date.now() - cached.time < 60000) {
-        return cached.data;
-      }
-
-      const url =
-        `https://api.geckoterminal.com/api/v2/networks/solana/pools/` +
-        `${encodeURIComponent(token.pairAddress)}/ohlcv/${period}` +
-        `?aggregate=${encodeURIComponent(aggregate)}&limit=120&currency=usd`;
-
-      const response = await fetch(url, {
-        headers: { "Accept": "application/json" },
-        cache: "no-store"
-      });
-
-      if (!response.ok) {
-        throw new Error("Chart data request failed (HTTP " + response.status + ").");
-      }
-
-      const json = await response.json();
-      const rows = json?.data?.attributes?.ohlcv_list;
-
-      if (!Array.isArray(rows) || rows.length === 0) {
-        throw new Error("No historical candles are available for this pair yet.");
-      }
-
-      const candles = rows.map(row => ({
-        time: Number(row[0]),
-        open: Number(row[1]),
-        high: Number(row[2]),
-        low: Number(row[3]),
-        close: Number(row[4]),
-        volume: Number(row[5] || 0)
-      }))
-      .filter(c =>
-        Number.isFinite(c.time) &&
-        Number.isFinite(c.open) &&
-        Number.isFinite(c.high) &&
-        Number.isFinite(c.low) &&
-        Number.isFinite(c.close)
-      )
-      .sort((a, b) => a.time - b.time)
-      .filter((c, i, all) => i === 0 || c.time !== all[i - 1].time);
-
-      if (!candles.length) throw new Error("No valid candle data was returned.");
-
-      candleCache.set(key, { time: Date.now(), data: candles });
-      return candles;
-    }
-
-    function drawMiniChart(canvas, candles) {
-      const width = Math.max(220, canvas.clientWidth || 260);
-      const height = 76;
-      const dpr = window.devicePixelRatio || 1;
-
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      canvas.style.height = height + "px";
-
-      const ctx = canvas.getContext("2d");
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, width, height);
-
-      if (!candles || candles.length < 2) {
-        ctx.fillStyle = "#94a4bf";
-        ctx.font = "11px Arial";
-        ctx.fillText("Chart unavailable", 10, 40);
-        return;
-      }
-
-      const values = candles.map(c => c.close);
-      let min = Math.min(...values);
-      let max = Math.max(...values);
-
-      if (min === max) {
-        min *= 0.99;
-        max *= 1.01;
-      }
-
-      const padding = 8;
-      const usableHeight = height - padding * 2;
-      const points = values.map((value, index) => ({
-        x: padding + index * (width - padding * 2) / (values.length - 1),
-        y: padding + (max - value) / (max - min) * usableHeight
-      }));
-
-      const rising = values[values.length - 1] >= values[0];
-      const color = rising ? "#39e6a3" : "#ff6685";
-
-      ctx.beginPath();
-      points.forEach((point, index) => {
-        if (index === 0) ctx.moveTo(point.x, point.y);
-        else ctx.lineTo(point.x, point.y);
-      });
-
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.lineTo(points[points.length - 1].x, height);
-      ctx.lineTo(points[0].x, height);
-      ctx.closePath();
-
-      ctx.fillStyle = rising
-        ? "rgba(57,230,163,0.10)"
-        : "rgba(255,102,133,0.10)";
-      ctx.fill();
-    }
-
-    async function loadMiniChart(token, canvas) {
-      try {
-        const candles = await getCandles(token, "minute", "5");
-        drawMiniChart(canvas, candles);
-      } catch (error) {
-        const ctx = canvas.getContext("2d");
-        const width = canvas.clientWidth || 260;
-        const height = 76;
-        const dpr = window.devicePixelRatio || 1;
-
-        canvas.width = width * dpr;
-        canvas.height = height * dpr;
-        ctx.scale(dpr, dpr);
-        ctx.fillStyle = "#94a4bf";
-        ctx.font = "11px Arial";
-        ctx.fillText("Chart temporarily unavailable", 10, 40);
-      }
-    }
-
-    async function loadHolderInfo(mint) {
-      if (!validAddress(mint)) return null;
-      if (holderCache.has(mint)) return holderCache.get(mint);
-
-      try {
-        const response = await fetch(
-          HOLDERS_URL + "?mint=" + encodeURIComponent(mint),
-          { cache: "no-store" }
-        );
-
-        if (!response.ok) throw new Error("Holder request failed");
-
-        const data = await response.json();
-        holderCache.set(mint, data);
-        return data;
-      } catch {
-        return null;
-      }
-    }
-
-    function makeCard(token) {
-      const change = numberValue(token.change);
-      const changeClass = change > 0
-        ? "positive"
-        : change < 0
-          ? "negative"
-          : "neutral";
-
-      const changeText = (change > 0 ? "+" : "") +
-        change.toFixed(2) + "%";
-
-      const image = token.image && /^https:\/\//i.test(token.image)
-        ? token.image
-        : "";
-
-      const chartLink = token.chart &&
-        /^https:\/\//i.test(token.chart)
-        ? token.chart
-        : "#";
-
-      const card = document.createElement("article");
-      card.className = "token-card";
-
-      card.innerHTML = `
-        <div class="token-head">
-          ${
-            image
-              ? `<img class="token-logo" src="${escapeHTML(image)}"
-                   alt="" loading="lazy">`
-              : `<div class="token-logo"></div>`
-          }
-          <div class="token-title">
-            <div class="token-name">${escapeHTML(token.name)}</div>
-            <div class="token-symbol">$${escapeHTML(token.symbol)}</div>
-          </div>
-          <div class="change ${changeClass}">${escapeHTML(changeText)}</div>
-        </div>
-
-        <div class="price">${escapeHTML(priceFormat(token.price))}</div>
-
-        <canvas class="mini-chart" role="button" tabindex="0"
-          aria-label="Open chart for ${escapeHTML(token.name)}"></canvas>
-
-        <div class="metrics">
-          <div class="metric">
-            <div class="metric-label">Liquidity</div>
-            <div class="metric-value">${escapeHTML(money(token.liquidity))}</div>
-          </div>
-          <div class="metric">
-            <div class="metric-label">24h Volume</div>
-            <div class="metric-value">${escapeHTML(money(token.volume))}</div>
-          </div>
-          <div class="metric">
-            <div class="metric-label">Market Cap / FDV</div>
-            <div class="metric-value">${escapeHTML(money(token.marketCap))}</div>
-          </div>
-          <div class="metric">
-            <div class="metric-label">Pair Age</div>
-            <div class="metric-value">${escapeHTML(ageFormat(token.age))}</div>
-          </div>
-        </div>
-
-        <div class="holder-box">
-          <div><span>Top 10 accounts:</span>
-            <strong class="top-holders">Loading…</strong>
-          </div>
-          <div><span>Creator holding:</span>
-            <strong class="dev-holding">Not verified</strong>
-          </div>
-        </div>
-
-        <div class="token-links">
-          <a class="small-link"
-            href="https://solscan.io/token/${encodeURIComponent(token.mint)}"
-            target="_blank" rel="noopener noreferrer">Token / Mint ↗</a>
-          <span class="small-link">DEX: ${escapeHTML(token.dex)}</span>
-        </div>
-
-        <div class="actions">
-          <button class="buy" type="button">BUY ↗</button>
-          <button class="chart-button" type="button">Full chart ↗</button>
-        </div>
-        <div class="buy-status" aria-live="polite"></div>
-      `;
-
-      const miniCanvas = card.querySelector(".mini-chart");
-      const openChart = () => showDetailChart(token);
-
-      miniCanvas.addEventListener("click", openChart);
-      miniCanvas.addEventListener("keydown", event => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          openChart();
-        }
-      });
-
-      card.querySelector(".chart-button").addEventListener("click", openChart);
-
-      card.querySelector(".buy").addEventListener("click", async event => {
-        const button = event.currentTarget;
-        const status = card.querySelector(".buy-status");
-
-        button.disabled = true;
-        status.classList.add("show");
-        status.textContent = "Preparing Jupiter order…";
-
-        try {
-          await buyToken(token, message => {
-            status.textContent = message;
-          });
-        } catch (error) {
-          status.textContent = "Purchase not completed: " +
-            (error?.message || "Unknown error");
-        } finally {
-          button.disabled = false;
-        }
-      });
-
-      if (validAddress(token.mint)) {
-        loadMiniChart(token, miniCanvas);
-
-        loadHolderInfo(token.mint).then(data => {
-          if (!data) {
-            card.querySelector(".top-holders").textContent = "Unavailable";
-            card.querySelector(".dev-holding").textContent = "Not verified";
-            return;
-          }
-
-          const top10 = data.top10AccountsPercentOfSupply ??
-            data.top10Percent ??
-            data.top10_percent;
-
-          card.querySelector(".top-holders").textContent =
-            Number.isFinite(Number(top10))
-              ? Number(top10).toFixed(2) + "%"
-              : "Unavailable";
-
-          /*
-            The largest token accounts do not identify the creator.
-            Do not label top-account concentration as creator ownership.
-          */
-          card.querySelector(".dev-holding").textContent =
-            data.developerHolding != null
-              ? Number(data.developerHolding).toFixed(2) + "%"
-              : "Not verified";
-        });
-      }
-
-      return card;
-    }
-
-    async function refreshFeed() {
-      refreshButton.disabled = true;
-      refreshButton.textContent = "Refreshing…";
-      feedStatus.textContent = "Refreshing token feed…";
-
-      try {
-        const response = await fetch(FEED_URL, { cache: "no-store" });
-
-        if (!response.ok) {
-          throw new Error("Feed request failed: HTTP " + response.status);
-        }
-
-        const json = await response.json();
-        const rawTokens = Array.isArray(json)
-          ? json
-          : Array.isArray(json.tokens)
-            ? json.tokens
-            : [];
-
-        const tokens = rawTokens
-          .map(normalizeToken)
-          .filter(token => validAddress(token.mint));
-
-        tokenByMint.clear();
-        tokens.forEach(token => tokenByMint.set(token.mint, token));
-
-        feed.replaceChildren();
-
-        if (!tokens.length) {
-          feed.innerHTML =
-            '<div class="message">No valid tokens returned by the feed. Check latest-tokens.</div>';
-        } else {
-          const fragment = document.createDocumentFragment();
-          tokens.forEach(token => fragment.appendChild(makeCard(token)));
-          feed.appendChild(fragment);
-        }
-
-        const totalVolume = tokens.reduce(
-          (sum, token) => sum + numberValue(token.volume), 0
-        );
-
-        document.getElementById("tokenCount").textContent = tokens.length;
-        document.getElementById("totalVolume").textContent = money(totalVolume);
-        document.getElementById("positiveCount").textContent =
-          tokens.filter(token => numberValue(token.change) > 0).length;
-        document.getElementById("statusValue").textContent = "Live";
-
-        feedStatus.textContent = "Updated " +
-          new Date().toLocaleTimeString();
-
-      } catch (error) {
-        feedStatus.textContent = "Feed error";
-        document.getElementById("statusValue").textContent = "Error";
-
-        if (!feed.children.length) {
-          feed.innerHTML =
-            '<div class="message">Unable to load tokens. Check the latest-tokens Netlify function.</div>';
-        }
-
-        console.error("Meme Radar feed error:", error);
-      } finally {
-        refreshButton.disabled = false;
-        refreshButton.textContent = "↻ Refresh";
-      }
-    }
-
-    /* Full candlestick chart */
-    function disposeDetailChart() {
-      if (resizeObserver) {
-        resizeObserver.disconnect();
-        resizeObserver = null;
-      }
-
-      if (detailChart) {
-        detailChart.remove();
-        detailChart = null;
-        detailSeries = null;
-      }
-
-      document.getElementById("detailChart").replaceChildren();
-    }
-
-    function initializeDetailChart() {
-      disposeDetailChart();
-
-      const container = document.getElementById("detailChart");
-
-      detailChart = createChart(container, {
-        width: container.clientWidth || 800,
-        height: container.clientHeight || 440,
-        layout: {
-          background: { color: "#0b1220" },
-          textColor: "#a9b8d0"
-        },
-        grid: {
-          vertLines: { color: "#172238" },
-          horzLines: { color: "#172238" }
-        },
-        rightPriceScale: {
-          borderColor: "#26344d"
-        },
-        timeScale: {
-          borderColor: "#26344d",
-          timeVisible: true,
-          secondsVisible: false
-        },
-        crosshair: {
-          vertLine: { color: "#60789b" },
-          horzLine: { color: "#60789b" }
-        }
-      });
-
-      detailSeries = detailChart.addSeries(CandlestickSeries, {
-        upColor: "#39e6a3",
-        downColor: "#ff6685",
-        borderUpColor: "#39e6a3",
-        borderDownColor: "#ff6685",
-        wickUpColor: "#39e6a3",
-        wickDownColor: "#ff6685"
-      });
-
-      resizeObserver = new ResizeObserver(() => {
-        if (detailChart && container.clientWidth) {
-          detailChart.applyOptions({
-            width: container.clientWidth,
-            height: container.clientHeight || 440
-          });
-        }
-      });
-
-      resizeObserver.observe(container);
-    }
-
-    async function showDetailChart(token, period = "minute", aggregate = "5") {
-      currentToken = token;
-      chartRequestNumber++;
-
-      const requestNumber = chartRequestNumber;
-      const modal = document.getElementById("chartModal");
-
-      modal.classList.add("open");
-      document.body.style.overflow = "hidden";
-
-      document.getElementById("detailTitle").textContent =
-        `${token.name} (${token.symbol})`;
-
-      document.getElementById("detailMeta").textContent =
-        `Price: ${priceFormat(token.price)} · Liquidity: ${money(token.liquidity)} · Volume: ${money(token.volume)} · Mint: ${token.mint}`;
-
-      document.getElementById("chartNote").textContent = "Loading candles…";
-
-      document.querySelectorAll(".chart-controls button").forEach(button => {
-        button.classList.toggle(
-          "active",
-          button.dataset.period === period &&
-          button.dataset.aggregate === aggregate
-        );
-      });
-
-      initializeDetailChart();
-
-      try {
-        const candles = await getCandles(token, period, aggregate);
-
-        if (requestNumber !== chartRequestNumber) return;
-
-        detailSeries.setData(candles.map(c => ({
-          time: c.time,
-          open: c.open,
-          high: c.high,
-          low: c.low,
-          close: c.close
-        })));
-
-        detailChart.timeScale().fitContent();
-
-        document.getElementById("chartNote").textContent =
-          `Showing ${candles.length} candles. Data source: GeckoTerminal. ` +
-          "The chart may be unavailable for very new or illiquid pairs.";
-      } catch (error) {
-        if (requestNumber !== chartRequestNumber) return;
-
-        document.getElementById("chartNote").textContent =
-          error.message || "Unable to load chart data.";
-      }
-    }
-
-    document.querySelectorAll(".chart-controls button").forEach(button => {
-      button.addEventListener("click", () => {
-        if (!currentToken) return;
-
-        showDetailChart(
-          currentToken,
-          button.dataset.period,
-          button.dataset.aggregate
-        );
-      });
-    });
-
-    function closeDetailChart() {
-      chartRequestNumber++;
-      document.getElementById("chartModal").classList.remove("open");
-      document.body.style.overflow = "";
-      disposeDetailChart();
-    }
-
-    document.getElementById("closeChart").addEventListener(
-      "click", closeDetailChart
-    );
-
-    document.getElementById("chartModal").addEventListener("click", event => {
-      if (event.target.id === "chartModal") closeDetailChart();
-    });
-
-    document.addEventListener("keydown", event => {
-      if (event.key === "Escape") closeDetailChart();
-    });
-
-    /*
-      BUY flow:
-      1. Connect Phantom.
-      2. Request a Jupiter order for SOL -> selected token mint.
-      3. Check the referral/fee information when returned by Jupiter.
-      4. Ask Phantom to sign the transaction.
-      5. Submit the signed transaction through jupiter-execute.js.
-    */
-    async function buyToken(token, setStatus) {
-      if (!validAddress(token.mint)) {
-        throw new Error("Invalid token mint address.");
-      }
-
-      if (!window.solana || !window.solana.isPhantom) {
-        throw new Error("Install or open Phantom Wallet, then reload this site.");
-      }
-
-      setStatus("Connecting Phantom…");
-
-      const connection = await window.solana.connect();
-      const walletAddress = connection.publicKey?.toString();
-
-      if (!validAddress(walletAddress)) {
-        throw new Error("Phantom did not return a valid wallet address.");
-      }
-
-      const amountText = prompt(
-        `How much SOL do you want to spend on ${token.symbol}?\n` +
-        "Enter an amount from 0.001 to 10 SOL."
-      );
-
-      if (amountText === null) {
-        setStatus("Purchase cancelled.");
-        return;
-      }
-
-      const solAmount = Number(amountText);
-
-      if (!Number.isFinite(solAmount) || solAmount < 0.001 || solAmount > 10) {
-        throw new Error("Enter a valid amount between 0.001 and 10 SOL.");
-      }
-
-      const lamports = String(Math.round(solAmount * 1e9));
-
-      setStatus("Requesting a Jupiter SOL-to-token order…");
-
-      const params = new URLSearchParams({
-        outputMint: token.mint,
-        taker: walletAddress,
-        amount: lamports
-      });
-
-      const orderResponse = await fetch(
-        ORDER_URL + "?" + params.toString(),
-        { cache: "no-store" }
-      );
-
-      const order = await orderResponse.json().catch(() => ({}));
-
-      if (!orderResponse.ok) {
-        throw new Error(
-          order.error ||
-          order.errorMessage ||
-          "Jupiter could not prepare the order."
-        );
-      }
-
-      if (!order.transaction || !order.requestId) {
-        throw new Error(
-          order.errorMessage || "Jupiter did not return a signable transaction."
-        );
-      }
-
-      /*
-        If Jupiter returns the referral account, make sure it matches.
-        If the API does not echo it, do not pretend that the field was verified.
-        The Netlify order function must send the configured referralAccount
-        and referralFee=50 to Jupiter.
-      */
-      if (
-        order.referralAccount &&
-        order.referralAccount !== REFERRAL_ACCOUNT
-      ) {
-        throw new Error("The Jupiter referral account does not match the configured account.");
-      }
-
-      const platformFeeBps = Number(
-        order.platformFee?.feeBps ?? order.platformFeeBps
-      );
-
-      if (!Number.isFinite(platformFeeBps) || platformFeeBps < 50) {
-        throw new Error(
-          "The returned order does not confirm a 0.5% platform fee. " +
-          "No transaction was signed. Check the Jupiter order response and referral setup."
-        );
-      }
-
-      setStatus("Order prepared. Confirm the details in Phantom.");
-
-      const confirmed = confirm(
-        `BUY ${token.symbol}\n\n` +
-        `Spend: ${solAmount} SOL\n` +
-        `Token mint: ${token.mint}\n` +
-        `Configured platform fee: 0.5%\n\n` +
-        "Continue to Phantom to review and sign the transaction?"
-      );
-
-      if (!confirmed) {
-        setStatus("Purchase cancelled before signing.");
-        return;
-      }
-
-      let transaction;
-
-      try {
-        const binary = Uint8Array.from(
-          atob(order.transaction),
-          character => character.charCodeAt(0)
-        );
-
-        transaction = VersionedTransaction.deserialize(binary);
-      } catch {
-        throw new Error("Unable to decode the transaction returned by Jupiter.");
-      }
-
-      setStatus("Waiting for Phantom signature…");
-
-      const signed = await window.solana.signTransaction(transaction);
-
-      const signedBytes = signed.serialize();
-      let binaryString = "";
-
-      for (let i = 0; i < signedBytes.length; i += 0x8000) {
-        binaryString += String.fromCharCode(
-          ...signedBytes.subarray(i, i + 0x8000)
-        );
-      }
-
-      const signedTransaction = btoa(binaryString);
-
-      setStatus("Submitting signed transaction to Jupiter…");
-
-      const executeResponse = await fetch(EXECUTE_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          signedTransaction,
-          requestId: order.requestId
-        })
-      });
-
-      const result = await executeResponse.json().catch(() => ({}));
-
-      if (!executeResponse.ok) {
-        throw new Error(
-          result.error ||
-          result.errorMessage ||
-          "Jupiter could not execute the transaction."
-        );
-      }
-
-      const signature = result.signature || result.txid;
-
-      if (result.status === "Failed" || result.error) {
-        throw new Error(result.error || "The swap failed.");
-      }
-
-      if (signature) {
-        setStatus(
-          "Jupiter returned a transaction result. Verify its status on Solscan: " +
-          "https://solscan.io/tx/" + signature
-        );
-
-        window.open(
-          "https://solscan.io/tx/" + encodeURIComponent(signature),
-          "_blank",
-          "noopener,noreferrer"
-        );
-      } else {
-        setStatus(
-          "Jupiter returned a response, but no transaction signature was found. " +
-          "Check the Jupiter execution response before retrying."
-        );
-      }
-    }
-
-    refreshButton.addEventListener("click", refreshFeed);
-
-    await refreshFeed();
-    setInterval(refreshFeed, 30000);
-  </script>
-</body>
-</html>

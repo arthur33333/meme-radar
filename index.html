@@ -2,103 +2,72 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Meme Radar — Solana Meme Token Monitor</title>
-  <meta name="description" content="Monitor Solana meme tokens, explore market activity, compare liquidity and trading volume, and analyze token pairs with Meme Radar.">
-  <meta name="theme-color" content="#090b12">
-  <meta name="robots" content="index,follow">
-
-  <link rel="canonical" href="https://memes-radar.netlify.app/">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='85'%3E%F0%9F%93%A1%3C/text%3E%3C/svg%3E">
+  <meta name="description" content="Track Solana meme tokens, price movements, liquidity, trading volume and top token-account concentration.">
+  <meta name="theme-color" content="#0b1020">
 
   <style>
     :root {
       color-scheme: dark;
-      --bg: #090b12;
-      --panel: #111521;
-      --panel2: #171d2c;
-      --border: #283047;
-      --text: #f3f5ff;
-      --muted: #9ba6bd;
-      --purple: #9275ff;
-      --cyan: #5be7d1;
-      --green: #46dda0;
-      --red: #ff7189;
-      --radius: 16px;
+      --bg: #0b1020;
+      --panel: #121a2d;
+      --panel2: #1a2540;
+      --border: #293653;
+      --text: #f2f5ff;
+      --muted: #9ba9c4;
+      --green: #35d49a;
+      --red: #ff667d;
+      --blue: #7ca5ff;
     }
 
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
 
     body {
       margin: 0;
-      background:
-        radial-gradient(ellipse at 10% 0%, #30205b55, transparent 38%),
-        radial-gradient(ellipse at 90% 5%, #104f5050, transparent 30%),
-        var(--bg);
+      background: var(--bg);
       color: var(--text);
-      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont,
-        "Segoe UI", sans-serif;
-      line-height: 1.55;
+      font-family: Arial, Helvetica, sans-serif;
     }
 
-    a { color: inherit; text-decoration: none; }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
     button, input { font: inherit; }
-    button { cursor: pointer; }
 
     .container {
-      width: min(1180px, calc(100% - 32px));
+      width: min(1500px, 100%);
       margin: auto;
+      padding: 22px;
     }
 
     header {
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      background: #090b12eF;
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .nav {
-      min-height: 70px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      gap: 16px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
     }
 
     .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 20px;
-      font-weight: 850;
-      letter-spacing: -.6px;
+      font-size: 25px;
+      font-weight: 900;
+      letter-spacing: -.8px;
     }
 
-    .brand-icon {
-      display: grid;
-      place-items: center;
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--purple), #54e8cf);
-      color: #090b12;
-      font-size: 22px;
-    }
+    .brand span { color: var(--green); }
 
-    .nav-right {
-      display: flex;
-      align-items: center;
-      gap: 12px;
+    .subtitle {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 6px;
     }
 
     .status {
-      display: inline-flex;
+      display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       color: var(--muted);
       font-size: 12px;
     }
@@ -108,246 +77,345 @@
       height: 8px;
       border-radius: 50%;
       background: var(--green);
-      box-shadow: 0 0 12px #46dda077;
     }
-
-    .dot.error { background: var(--red); box-shadow: none; }
-    .dot.loading { background: #ffc66d; box-shadow: none; }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 10px 15px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--panel2);
-      color: var(--text);
-      font-weight: 700;
-      transition: transform .15s, border-color .15s;
-    }
-
-    .btn:hover { transform: translateY(-1px); border-color: var(--purple); }
-
-    .btn-primary {
-      color: #080b12;
-      border-color: transparent;
-      background: linear-gradient(110deg, #a18aff, #63ead5);
-    }
-
-    .btn-small { padding: 7px 10px; font-size: 12px; }
-    main { padding: 38px 0 60px; }
-
-    .hero {
-      padding: 26px 0 32px;
-      display: grid;
-      grid-template-columns: 1.5fr 1fr;
-      align-items: center;
-      gap: 30px;
-    }
-
-    .eyebrow {
-      display: inline-flex;
-      gap: 8px;
-      align-items: center;
-      color: var(--cyan);
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: 1.6px;
-      text-transform: uppercase;
-    }
-
-    h1 {
-      margin: 12px 0;
-      max-width: 700px;
-      font-size: clamp(36px, 5vw, 58px);
-      line-height: 1.05;
-      letter-spacing: -2.5px;
-    }
-
-    .gradient-text {
-      color: transparent;
-      background: linear-gradient(100deg, #ad96ff, #5ce7d1);
-      background-clip: text;
-      -webkit-background-clip: text;
-    }
-
-    .hero p { max-width: 630px; color: var(--muted); }
 
     .stats {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px;
-      margin-bottom: 32px;
-    }
-
-    .stat, .panel {
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: linear-gradient(145deg, #151a28, #10131d);
-    }
-
-    .stat { padding: 19px; min-width: 0; }
-    .stat-label { color: var(--muted); font-size: 12px; }
-    .stat-value { margin-top: 7px; font-size: 25px; font-weight: 850; overflow-wrap: anywhere; }
-
-    .section-heading {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 16px;
-      margin: 36px 0 16px;
-    }
-
-    h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
-    .subheading { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
-    .panel { padding: 20px; }
-
-    .table-wrap { overflow-x: auto; }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 740px;
-      text-align: left;
-    }
-
-    th {
-      padding: 12px 10px;
-      color: var(--muted);
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: .7px;
-      border-bottom: 1px solid var(--border);
-      font-weight: 700;
-    }
-
-    td {
-      padding: 14px 10px;
-      border-bottom: 1px solid #252b3b;
-      font-size: 13px;
-    }
-
-    tbody tr:hover { background: #ffffff05; }
-    tbody tr:last-child td { border-bottom: 0; }
-
-    .token-name {
-      display: flex;
-      align-items: center;
       gap: 10px;
-      min-width: 180px;
+      margin-bottom: 24px;
     }
 
-    .token-avatar {
-      display: grid;
-      place-items: center;
-      width: 37px;
-      height: 37px;
-      flex-shrink: 0;
-      border-radius: 11px;
-      background: linear-gradient(135deg, #3c315f, #164a4a);
-      font-size: 16px;
-      font-weight: 800;
-    }
-
-    .token-title { font-weight: 800; overflow-wrap: anywhere; }
-    .token-symbol { color: var(--muted); font-size: 11px; }
-    .positive { color: var(--green); }
-    .negative { color: var(--red); }
-
-    .row-actions { display: flex; gap: 6px; align-items: center; }
-
-    .message {
-      padding: 16px;
+    .stat {
+      background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
+      padding: 14px;
+      min-width: 0;
+    }
+
+    .stat-label {
       color: var(--muted);
-      background: #0d111b;
-      font-size: 13px;
+      font-size: 11px;
+      margin-bottom: 9px;
+    }
+
+    .stat-value {
+      font-size: 21px;
+      font-weight: 800;
       overflow-wrap: anywhere;
     }
 
-    .message.error {
-      color: #ffb2bf;
-      border-color: #713347;
-      background: #35172255;
+    .section-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 20px 0 14px;
+    }
+
+    h1 {
+      font-size: 19px;
+      margin: 0;
+    }
+
+    .small-note {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .token-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .token-card {
+      min-width: 0;
+      overflow: hidden;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+
+    .token-top {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      margin-bottom: 10px;
+    }
+
+    .token-logo {
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+    }
+
+    .token-heading {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .token-name {
+      margin: 0 0 4px;
+      font-size: 13px;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+
+    .token-symbol {
+      color: var(--muted);
+      font-size: 10px;
+      overflow-wrap: anywhere;
+    }
+
+    .change-badge {
+      flex: 0 0 auto;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      background: var(--panel2);
+    }
+
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+
+    .token-price {
+      font-size: 19px;
+      font-weight: 850;
+      overflow-wrap: anywhere;
+      margin: 8px 0 10px;
+    }
+
+    .token-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 8px;
+      padding: 10px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 10px;
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-size: 12px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .holder-box {
+      margin-top: 10px;
+      padding: 9px;
+      border-radius: 8px;
+      background: var(--panel2);
+      font-size: 11px;
+    }
+
+    .holder-title {
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .holder-result {
+      color: var(--muted);
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .holder-bar {
+      height: 5px;
+      background: var(--bg);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 7px;
+    }
+
+    .holder-bar-fill {
+      height: 100%;
+      width: 0;
+      background: var(--blue);
+      border-radius: 10px;
+      transition: width .3s ease;
+    }
+
+    .dev-row, .token-age {
+      margin-top: 9px;
+      color: var(--muted);
+      font-size: 11px;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
+    }
+
+    .address {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 10px;
+      overflow-wrap: anywhere;
+      word-break: break-all;
+    }
+
+    .token-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .token-actions a,
+    .token-actions button {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      text-align: center;
+      padding: 8px 4px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--panel2);
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
+
+    .token-actions a.buy,
+    .token-actions button.buy {
+      background: #163c35;
+      border-color: #286e5d;
+      color: #7df0c6;
+    }
+
+    .message {
+      padding: 24px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      border-radius: 12px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+      grid-column: 1 / -1;
+      overflow-wrap: anywhere;
+    }
+
+    footer {
+      margin: 30px 0 10px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    @media (max-width: 1100px) {
+      .token-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 800px) {
+      .token-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 520px) {
+      .container { padding: 12px; }
+      .token-grid { grid-template-columns: 1fr; }
+      .stat-value { font-size: 18px; }
     }
   </style>
 </head>
+
 <body>
   <main class="container">
-    <header class="nav">
-      <div class="brand">
-        <div class="brand-icon">⌁</div>
-        <span>MEME <span>RADAR</span></span>
-      </div>
-      <div class="nav-right">
-        <div class="status">
-          <span class="dot" id="statusDot"></span>
-          <span id="feedStatus">Connexion au flux…</span>
+    <header>
+      <div>
+        <div class="brand">⌁ MEME <span>RADAR</span></div>
+        <div class="subtitle">
+          Solana Meme Token Monitor — Spot the movement. Track the market.
         </div>
+      </div>
+
+      <div class="status">
+        <span class="dot" id="statusDot"></span>
+        <span id="feedStatus">Connecting to feed…</span>
       </div>
     </header>
 
-    <section class="hero">
-      <div>
-        <div class="eyebrow">Solana Live Tracker</div>
-        <h1>Suivez le marché des <span class="gradient-text">memecoins</span> en temps réel</h1>
-        <p>Monitorez les paires, la liquidité, le volume et ouvrez vos trades directement sur Jupiter.</p>
-      </div>
-    </section>
-
     <section class="stats">
       <div class="stat">
-        <div class="stat-label">Tokens affichés</div>
+        <div class="stat-label">Tokens in feed</div>
         <div class="stat-value" id="tokenCount">—</div>
       </div>
+
       <div class="stat">
-        <div class="stat-label">Volume total 24h</div>
+        <div class="stat-label">Combined 24h volume</div>
         <div class="stat-value" id="totalVolume">—</div>
       </div>
+
       <div class="stat">
-        <div class="stat-label">Hausses (24h)</div>
+        <div class="stat-label">Positive movers</div>
         <div class="stat-value" id="positiveCount">—</div>
       </div>
+
       <div class="stat">
-        <div class="stat-label">Dernière mise à jour</div>
+        <div class="stat-label">Last refresh</div>
         <div class="stat-value" id="lastRefresh">—</div>
       </div>
     </section>
 
     <div class="section-heading">
-      <div>
-        <h2>Dernières paires de tokens</h2>
-        <div class="subheading">Rafraîchissement automatique toutes les 30 secondes</div>
-      </div>
+      <h1>Latest Solana token pairs</h1>
+      <span class="small-note">Refreshes every 30 seconds</span>
     </div>
 
-    <section class="panel">
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Token</th>
-              <th>Prix</th>
-              <th>Variation 24h</th>
-              <th>Liquidité</th>
-              <th>Volume 24h</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="tokenGrid">
-            <tr><td colspan="6" class="message">Chargement du flux des tokens...</td></tr>
-          </tbody>
-        </table>
-      </div>
+    <section id="tokenGrid" class="token-grid">
+      <div class="message">Loading token feed…</div>
     </section>
+
+    <footer>
+      Market data is informational and may be delayed. Top 10 concentration refers to
+      token accounts, not necessarily ten unique wallet owners. Always verify a token
+      before trading.
+    </footer>
   </main>
 
   <script>
     const FEED_URL = "/.netlify/functions/latest-tokens";
+    const HOLDERS_URL = "/.netlify/functions/top-holders";
+
+    const holderCache = new Map();
     const $ = (id) => document.getElementById(id);
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    function shortAddress(address) {
+      if (!address) return "Address unavailable";
+      const value = String(address);
+      return value.length > 16
+        ? value.slice(0, 7) + "…" + value.slice(-6)
+        : value;
+    }
 
     function money(value) {
       const n = Number(value);
@@ -355,106 +423,341 @@
       if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
       if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
       if (n >= 1e3) return "$" + (n / 1e3).toFixed(2) + "K";
-      if (n >= 1) return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      if (n >= 1) {
+        return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      }
       if (n > 0) return "$" + n.toPrecision(4);
       return "$0";
     }
 
     function priceFormat(value) {
       const n = Number(value);
-      if (!Number.isFinite(n)) return "N/A";
+      if (!Number.isFinite(n)) return "Price unavailable";
       if (n === 0) return "$0";
-      if (n >= 1) return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+      if (n >= 1) {
+        return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+      }
       return "$" + n.toPrecision(4);
+    }
+
+    function ageFormat(timestamp) {
+      const n = Number(timestamp);
+      if (!Number.isFinite(n) || n <= 0) return "Unknown";
+
+      const ms = n < 1e12 ? n * 1000 : n;
+      const minutes = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+
+      if (minutes < 60) return minutes + " min";
+
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return hours + "h " + (minutes % 60) + "m";
+
+      return Math.floor(hours / 24) + "d " + (hours % 24) + "h";
     }
 
     function normalizeToken(item) {
       const token = item?.baseToken || item?.token || item || {};
-      const address = token.address || item?.tokenAddress || item?.mint || "";
+
+      const address =
+        token.address || item?.tokenAddress || item?.mint || "";
+
       return {
-        name: token.name || item?.name || "Inconnu",
+        name: token.name || item?.name || "Unknown token",
         symbol: token.symbol || item?.symbol || "—",
         address: String(address),
         price: item?.priceUsd ?? item?.price_usd ?? item?.price ?? null,
-        change: item?.priceChange?.h24 ?? item?.priceChange24h ?? item?.change24h ?? item?.change ?? null,
-        volume: item?.volume?.h24 ?? item?.volume24h ?? item?.volume ?? 0,
-        liquidity: item?.liquidity?.usd ?? item?.liquidityUsd ?? item?.liquidity ?? 0,
+        change:
+          item?.priceChange?.h24 ??
+          item?.priceChange24h ??
+          item?.change24h ??
+          item?.change ??
+          null,
+        volume:
+          item?.volume?.h24 ??
+          item?.volume24h ??
+          item?.volume ??
+          0,
+        liquidity:
+          item?.liquidity?.usd ??
+          item?.liquidityUsd ??
+          item?.liquidity ??
+          0,
+        marketCap:
+          item?.marketCap ??
+          item?.fdv ??
+          item?.market_cap ??
+          null,
+        image:
+          item?.info?.imageUrl ||
+          item?.imageUrl ||
+          token.logoURI ||
+          "",
         pairAddress: item?.pairAddress || item?.pair_address || "",
+        dex: item?.dexId || item?.dex || "Solana",
+        pairCreatedAt:
+          item?.pairCreatedAt ||
+          item?.createdAt ||
+          item?.created_at ||
+          null,
         url: item?.url || ""
       };
     }
 
-    function renderRow(token) {
+    function renderCard(token, index) {
       const address = token.address;
-      const change = Number(token.change);
-      const changeKnown = Number.isFinite(change);
-      const changeClass = changeKnown && change >= 0 ? "positive" : "negative";
-      const changeLabel = changeKnown ? (change > 0 ? "+" : "") + change.toFixed(2) + "%" : "—";
+      const safeAddress = escapeHTML(address);
 
-      // Lien Jupiter corrigé : Token en premier pour afficher l'achat correctement
+      const dexUrl = token.url ||
+        (token.pairAddress
+          ? "https://dexscreener.com/solana/" +
+            encodeURIComponent(token.pairAddress)
+          : "https://solscan.io/token/" + encodeURIComponent(address));
+
+      const solscanUrl =
+        "https://solscan.io/token/" + encodeURIComponent(address);
+
+      // URL de redirection directe vers Jupiter avec le token en premier pour l'achat
       const jupiterBuyUrl = "https://jup.ag/swap/" + encodeURIComponent(address) + "-SOL";
-      const dexUrl = token.url || (token.pairAddress ? "https://dexscreener.com/solana/" + encodeURIComponent(token.pairAddress) : "https://solscan.io/token/" + encodeURIComponent(address));
+
+      const change = Number(token.change);
+      const changeKnown =
+        token.change !== null &&
+        token.change !== undefined &&
+        Number.isFinite(change);
+
+      const changeClass =
+        changeKnown && change >= 0 ? "positive" : "negative";
+
+      const changeLabel = changeKnown
+        ? (change > 0 ? "+" : "") + change.toFixed(2) + "%"
+        : "—";
+
+      const logo = token.image
+        ? `<img class="token-logo" src="${escapeHTML(token.image)}"
+             alt="" loading="lazy"
+             onerror="this.style.display='none'">`
+        : `<div class="token-logo"></div>`;
 
       return `
-        <tr>
-          <td>
-            <div class="token-name">
-              <div class="token-avatar">${escapeHTML(token.symbol.slice(0, 2))}</div>
-              <div>
-                <div class="token-title">${escapeHTML(token.name)}</div>
-                <div class="token-symbol">$${escapeHTML(token.symbol)}</div>
+        <article class="token-card" data-mint="${safeAddress}">
+          <div class="token-top">
+            ${logo}
+            <div class="token-heading">
+              <h2 class="token-name">${escapeHTML(token.name)}</h2>
+              <div class="token-symbol">
+                ${escapeHTML(token.symbol)} · ${escapeHTML(token.dex)}
               </div>
             </div>
-          </td>
-          <td><strong>${priceFormat(token.price)}</strong></td>
-          <td><span class="${changeClass}">${changeLabel}</span></td>
-          <td>${money(token.liquidity)}</td>
-          <td>${money(token.volume)}</td>
-          <td>
-            <div class="row-actions">
-              <a href="${escapeHTML(jupiterBuyUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-small">BUY ↗</a>
-              <a href="${escapeHTML(dexUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-small">Dex ↗</a>
+            <span class="change-badge ${changeClass}">${changeLabel}</span>
+          </div>
+
+          <div class="token-price">${priceFormat(token.price)}</div>
+
+          <div class="token-metrics">
+            <div>
+              <div class="metric-label">Liquidity</div>
+              <div class="metric-value">${money(token.liquidity)}</div>
             </div>
-          </td>
-        </tr>`;
+            <div>
+              <div class="metric-label">24h Volume</div>
+              <div class="metric-value">${money(token.volume)}</div>
+            </div>
+            <div>
+              <div class="metric-label">Market Cap / FDV</div>
+              <div class="metric-value">
+                ${token.marketCap == null ? "—" : money(token.marketCap)}
+              </div>
+            </div>
+            <div>
+              <div class="metric-label">Pair age</div>
+              <div class="metric-value">${ageFormat(token.pairCreatedAt)}</div>
+            </div>
+          </div>
+
+          <div class="holder-box">
+            <div class="holder-title">Top 10 token accounts</div>
+            <div class="holder-result" id="holders-${index}">
+              Checking concentration…
+            </div>
+            <div class="holder-bar">
+              <div class="holder-bar-fill" id="holderbar-${index}"></div>
+            </div>
+          </div>
+
+          <div class="dev-row">
+            DEV / Creator:
+            <a href="${solscanUrl}" target="_blank" rel="noopener noreferrer">
+              Inspect token on Solscan ↗
+            </a>
+            <div class="small-note">
+              Creator wallet is not verified by this feed.
+            </div>
+          </div>
+
+          <span class="address">Mint: ${escapeHTML(shortAddress(address))}</span>
+
+          <div class="token-actions">
+            <a href="${escapeHTML(jupiterBuyUrl)}"
+               target="_blank" rel="noopener noreferrer"
+               class="buy">
+              BUY ↗
+            </a>
+
+            <a href="${escapeHTML(dexUrl)}"
+               target="_blank" rel="noopener noreferrer">
+              DexScreener ↗
+            </a>
+
+            <a href="${solscanUrl}"
+               target="_blank" rel="noopener noreferrer">
+              Solscan ↗
+            </a>
+
+            <a href="${escapeHTML(dexUrl)}"
+               target="_blank" rel="noopener noreferrer">
+              Open pair ↗
+            </a>
+          </div>
+        </article>`;
     }
 
-    function escapeHTML(value) {
-      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      })[char]);
+    async function fetchHolders(mint) {
+      if (!mint) throw new Error("Mint address missing");
+
+      if (holderCache.has(mint)) {
+        return holderCache.get(mint);
+      }
+
+      const promise = fetch(
+        HOLDERS_URL + "?mint=" + encodeURIComponent(mint)
+      ).then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data.available) {
+          throw new Error(data.error || "Holder data unavailable");
+        }
+
+        return data;
+      });
+
+      holderCache.set(mint, promise);
+
+      try {
+        return await promise;
+      } catch (error) {
+        holderCache.delete(mint);
+        throw error;
+      }
+    }
+
+    async function updateOneHolder(token, index) {
+      const result = $("holders-" + index);
+      const bar = $("holderbar-" + index);
+
+      if (!result) return;
+
+      if (!token.address) {
+        result.textContent = "Mint address unavailable";
+        return;
+      }
+
+      try {
+        const data = await fetchHolders(token.address);
+        const percentage = Number(data.percentage);
+
+        if (!Number.isFinite(percentage)) {
+          result.textContent = "Concentration unavailable";
+          return;
+        }
+
+        result.textContent =
+          percentage.toFixed(2) +
+          "% of supply across " +
+          (data.accountsCount || 10) +
+          " largest token accounts";
+
+        if (bar) {
+          bar.style.width =
+            Math.min(100, Math.max(0, percentage)) + "%";
+        }
+      } catch {
+        result.textContent = "Unavailable — RPC may be busy";
+      }
+    }
+
+    async function updateHoldersInBatches(tokens) {
+      const batchSize = 3;
+
+      for (let start = 0; start < tokens.length; start += batchSize) {
+        const batch = tokens.slice(start, start + batchSize);
+
+        await Promise.all(
+          batch.map(({ token, index }) => updateOneHolder(token, index))
+        );
+      }
     }
 
     async function loadTokens() {
       const grid = $("tokenGrid");
-      $("feedStatus").textContent = "Mise à jour…";
-      $("feedStatus").className = "dot loading";
+
+      $("feedStatus").textContent = "Refreshing…";
 
       try {
         const response = await fetch(FEED_URL, { cache: "no-store" });
         const payload = await response.json();
 
-        if (!response.ok) throw new Error("Erreur de chargement du flux");
+        if (!response.ok) {
+          throw new Error(payload.error || "Feed request failed");
+        }
 
-        const rawTokens = Array.isArray(payload) ? payload : payload.tokens || payload.pairs || payload.data || [];
-        const tokens = rawTokens.map(normalizeToken).filter(t => t.address).slice(0, 30);
+        const rawTokens = Array.isArray(payload)
+          ? payload
+          : payload.tokens || payload.pairs || payload.data || [];
 
-        if (!tokens.length) throw new Error("Aucun token disponible.");
+        const tokens = rawTokens
+          .map(normalizeToken)
+          .filter(token => token.address)
+          .slice(0, 30);
 
-        grid.innerHTML = tokens.map(renderRow).join("");
+        if (!tokens.length) {
+          throw new Error("The feed returned no tokens with mint addresses.");
+        }
+
+        grid.innerHTML = tokens.map(renderCard).join("");
+
         $("tokenCount").textContent = String(tokens.length);
-        
-        const totalVol = tokens.reduce((acc, t) => acc + (Number(t.volume) || 0), 0);
-        $("totalVolume").textContent = money(totalVol);
-        $("positiveCount").textContent = String(tokens.filter(t => Number(t.change) > 0).length);
-        $("lastRefresh").textContent = new Date().toLocaleTimeString();
 
-        $("feedStatus").textContent = "En direct";
-        $("feedStatus").className = "dot";
+        const totalVolume = tokens.reduce(
+          (sum, token) => sum + (Number(token.volume) || 0),
+          0
+        );
+
+        $("totalVolume").textContent = money(totalVolume);
+
+        $("positiveCount").textContent = String(
+          tokens.filter(token => Number(token.change) > 0).length
+        );
+
+        $("lastRefresh").textContent =
+          new Date().toLocaleTimeString();
+
+        $("feedStatus").textContent = "Feed connected";
+        $("statusDot").style.background = "var(--green)";
+
+        updateHoldersInBatches(
+          tokens.map((token, index) => ({ token, index }))
+        );
       } catch (error) {
-        $("feedStatus").textContent = "Erreur de flux";
-        $("feedStatus").className = "dot error";
-        grid.innerHTML = `<tr><td colspan="6" class="message error">Impossible de charger les tokens pour le moment.</td></tr>`;
+        $("feedStatus").textContent = "Feed error";
+        $("statusDot").style.background = "var(--red)";
+
+        grid.innerHTML = `
+          <div class="message">
+            <strong>Unable to load token feed.</strong><br>
+            ${escapeHTML(error.message || "Unknown error")}<br><br>
+            Check that /.netlify/functions/latest-tokens is deployed
+            and returns JSON.
+          </div>`;
       }
     }
 

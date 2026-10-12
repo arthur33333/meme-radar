@@ -294,8 +294,7 @@
       overflow-wrap: anywhere;
     }
 
-    .token-actions a.buy,
-    .token-actions button.buy {
+    .token-actions a.buy {
       background: #163c35;
       border-color: #286e5d;
       color: #7df0c6;
@@ -396,6 +395,9 @@
     const FEED_URL = "/.netlify/functions/latest-tokens";
     const HOLDERS_URL = "/.netlify/functions/top-holders";
 
+    // Mint officiel du SOL natif sur Solana.
+    const SOL_MINT = "So11111111111111111111111111111111111111112";
+
     const holderCache = new Map();
     const $ = (id) => document.getElementById(id);
 
@@ -424,7 +426,9 @@
       if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
       if (n >= 1e3) return "$" + (n / 1e3).toFixed(2) + "K";
       if (n >= 1) {
-        return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+        return "$" + n.toLocaleString("en-US", {
+          maximumFractionDigits: 2
+        });
       }
       if (n > 0) return "$" + n.toPrecision(4);
       return "$0";
@@ -435,7 +439,9 @@
       if (!Number.isFinite(n)) return "Price unavailable";
       if (n === 0) return "$0";
       if (n >= 1) {
-        return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+        return "$" + n.toLocaleString("en-US", {
+          maximumFractionDigits: 4
+        });
       }
       return "$" + n.toPrecision(4);
     }
@@ -445,7 +451,10 @@
       if (!Number.isFinite(n) || n <= 0) return "Unknown";
 
       const ms = n < 1e12 ? n * 1000 : n;
-      const minutes = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+      const minutes = Math.max(
+        0,
+        Math.floor((Date.now() - ms) / 60000)
+      );
 
       if (minutes < 60) return minutes + " min";
 
@@ -453,6 +462,27 @@
       if (hours < 24) return hours + "h " + (minutes % 60) + "m";
 
       return Math.floor(hours / 24) + "d " + (hours % 24) + "h";
+    }
+
+    /*
+      CORRECTION JUPITER :
+      Le token de la carte est placé dans "buy".
+      Le SOL est placé dans "sell".
+      Chaque carte génère son propre lien.
+    */
+    function makeJupiterBuyUrl(tokenAddress) {
+      const mint = String(tokenAddress || "").trim();
+
+      if (!mint || mint === SOL_MINT) {
+        return "";
+      }
+
+      const params = new URLSearchParams({
+        buy: mint,
+        sell: SOL_MINT
+      });
+
+      return "https://jup.ag/swap?" + params.toString();
     }
 
     function normalizeToken(item) {
@@ -511,13 +541,13 @@
         (token.pairAddress
           ? "https://dexscreener.com/solana/" +
             encodeURIComponent(token.pairAddress)
-          : "https://solscan.io/token/" + encodeURIComponent(address));
+          : "https://solscan.io/token/" +
+            encodeURIComponent(address));
 
       const solscanUrl =
         "https://solscan.io/token/" + encodeURIComponent(address);
 
-      // URL de redirection directe vers Jupiter avec le token en premier pour l'achat
-      const jupiterBuyUrl = "https://jup.ag/swap/" + encodeURIComponent(address) + "-SOL";
+      const jupiterBuyUrl = makeJupiterBuyUrl(address);
 
       const change = Number(token.change);
       const changeKnown =
@@ -533,22 +563,37 @@
         : "—";
 
       const logo = token.image
-        ? `<img class="token-logo" src="${escapeHTML(token.image)}"
-             alt="" loading="lazy"
-             onerror="this.style.display='none'">`
+        ? `<img class="token-logo"
+                src="${escapeHTML(token.image)}"
+                alt=""
+                loading="lazy"
+                onerror="this.style.display='none'">`
         : `<div class="token-logo"></div>`;
+
+      const buyButton = jupiterBuyUrl
+        ? `<a href="${escapeHTML(jupiterBuyUrl)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="buy">
+             BUY ↗
+           </a>`
+        : `<span class="message">Token address unavailable</span>`;
 
       return `
         <article class="token-card" data-mint="${safeAddress}">
           <div class="token-top">
             ${logo}
+
             <div class="token-heading">
               <h2 class="token-name">${escapeHTML(token.name)}</h2>
               <div class="token-symbol">
                 ${escapeHTML(token.symbol)} · ${escapeHTML(token.dex)}
               </div>
             </div>
-            <span class="change-badge ${changeClass}">${changeLabel}</span>
+
+            <span class="change-badge ${changeClass}">
+              ${changeLabel}
+            </span>
           </div>
 
           <div class="token-price">${priceFormat(token.price)}</div>
@@ -558,27 +603,34 @@
               <div class="metric-label">Liquidity</div>
               <div class="metric-value">${money(token.liquidity)}</div>
             </div>
+
             <div>
               <div class="metric-label">24h Volume</div>
               <div class="metric-value">${money(token.volume)}</div>
             </div>
+
             <div>
               <div class="metric-label">Market Cap / FDV</div>
               <div class="metric-value">
                 ${token.marketCap == null ? "—" : money(token.marketCap)}
               </div>
             </div>
+
             <div>
               <div class="metric-label">Pair age</div>
-              <div class="metric-value">${ageFormat(token.pairCreatedAt)}</div>
+              <div class="metric-value">
+                ${ageFormat(token.pairCreatedAt)}
+              </div>
             </div>
           </div>
 
           <div class="holder-box">
             <div class="holder-title">Top 10 token accounts</div>
+
             <div class="holder-result" id="holders-${index}">
               Checking concentration…
             </div>
+
             <div class="holder-bar">
               <div class="holder-bar-fill" id="holderbar-${index}"></div>
             </div>
@@ -586,35 +638,39 @@
 
           <div class="dev-row">
             DEV / Creator:
-            <a href="${solscanUrl}" target="_blank" rel="noopener noreferrer">
+            <a href="${solscanUrl}"
+               target="_blank"
+               rel="noopener noreferrer">
               Inspect token on Solscan ↗
             </a>
+
             <div class="small-note">
               Creator wallet is not verified by this feed.
             </div>
           </div>
 
-          <span class="address">Mint: ${escapeHTML(shortAddress(address))}</span>
+          <span class="address">
+            Mint: ${escapeHTML(shortAddress(address))}
+          </span>
 
           <div class="token-actions">
-            <a href="${escapeHTML(jupiterBuyUrl)}"
-               target="_blank" rel="noopener noreferrer"
-               class="buy">
-              BUY ↗
-            </a>
+            ${buyButton}
 
             <a href="${escapeHTML(dexUrl)}"
-               target="_blank" rel="noopener noreferrer">
+               target="_blank"
+               rel="noopener noreferrer">
               DexScreener ↗
             </a>
 
             <a href="${solscanUrl}"
-               target="_blank" rel="noopener noreferrer">
+               target="_blank"
+               rel="noopener noreferrer">
               Solscan ↗
             </a>
 
             <a href="${escapeHTML(dexUrl)}"
-               target="_blank" rel="noopener noreferrer">
+               target="_blank"
+               rel="noopener noreferrer">
               Open pair ↗
             </a>
           </div>
@@ -622,7 +678,9 @@
     }
 
     async function fetchHolders(mint) {
-      if (!mint) throw new Error("Mint address missing");
+      if (!mint) {
+        throw new Error("Mint address missing");
+      }
 
       if (holderCache.has(mint)) {
         return holderCache.get(mint);
@@ -692,7 +750,9 @@
         const batch = tokens.slice(start, start + batchSize);
 
         await Promise.all(
-          batch.map(({ token, index }) => updateOneHolder(token, index))
+          batch.map(({ token, index }) =>
+            updateOneHolder(token, index)
+          )
         );
       }
     }
@@ -703,7 +763,10 @@
       $("feedStatus").textContent = "Refreshing…";
 
       try {
-        const response = await fetch(FEED_URL, { cache: "no-store" });
+        const response = await fetch(FEED_URL, {
+          cache: "no-store"
+        });
+
         const payload = await response.json();
 
         if (!response.ok) {
@@ -720,7 +783,9 @@
           .slice(0, 30);
 
         if (!tokens.length) {
-          throw new Error("The feed returned no tokens with mint addresses.");
+          throw new Error(
+            "The feed returned no tokens with mint addresses."
+          );
         }
 
         grid.innerHTML = tokens.map(renderCard).join("");
@@ -747,6 +812,7 @@
         updateHoldersInBatches(
           tokens.map((token, index) => ({ token, index }))
         );
+
       } catch (error) {
         $("feedStatus").textContent = "Feed error";
         $("statusDot").style.background = "var(--red)";

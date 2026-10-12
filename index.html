@@ -20,25 +20,16 @@ export const handler = async (event) => {
     const devWallet = (params.devWallet || "").trim();
 
     if (!isSolanaAddress(mint)) {
-      return json({
-        error: "Invalid Solana token address."
-      }, 400);
+      return json({ error: "Invalid Solana token address.", received: mint }, 400);
     }
 
-    if (devWallet && !isSolanaAddress(devWallet)) {
-      return json({
-        error: "Invalid developer wallet address."
-      }, 400);
-    }
-
+    // Utilisation d'un RPC public fiable ou basculement possible
     const rpcUrl = "https://api.mainnet-beta.solana.com";
 
     const rpc = async (method, rpcParams) => {
       const response = await fetch(rpcUrl, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           jsonrpc: "2.0",
           id: 1,
@@ -48,29 +39,28 @@ export const handler = async (event) => {
       });
 
       if (!response.ok) {
-        throw new Error("Solana RPC HTTP " + response.status);
+        throw new Error(`Solana RPC HTTP error: ${response.status}`);
       }
 
       const payload = await response.json();
-
       if (payload.error) {
-        throw new Error(
-          payload.error.message || "Solana RPC request failed."
-        );
+        throw new Error(payload.error.message || "Solana RPC request failed.");
       }
 
       return payload.result;
     };
 
-    const [supplyResult, largestResult] = await Promise.all([
-      rpc("getTokenSupply", [mint]),
-      rpc("getTokenLargestAccounts", [mint])
-    ]);
+    // Exécution séquentielle ou sécurisée pour éviter le rate-limiting du RPC public
+    let supplyResult, largestResult;
+    try {
+      supplyResult = await rpc("getTokenSupply", [mint]);
+      largestResult = await rpc("getTokenLargestAccounts", [mint]);
+    } catch (rpcErr) {
+      return json({ error: "RPC Connection Error", details: rpcErr.message }, 502);
+    }
 
-    if (!supplyResult?.value || !largestResult?.value) {
-      return json({
-        error: "Unable to retrieve token supply or holder accounts."
-      }, 502);
+    if (!supplyResult || !supplyResult.value) {
+      return json({ error: "Unable to retrieve token supply from RPC.", supplyResult }, 502);
     }
 
     const val = supplyResult.value;
@@ -84,12 +74,11 @@ export const handler = async (event) => {
     }
 
     if (!Number.isFinite(supply) || supply <= 0) {
-      return json({
-        error: "The token supply is unavailable or invalid."
-      }, 502);
+      return json({ error: "Invalid calculated supply.", rawSupply: val }, 502);
     }
 
-    const largestTokenAccounts = largestResult.value.map((account) => {
+    const largestAccountsList = largestResult?.value || [];
+    const largestTokenAccounts = largestAccountsList.map((account) => {
       let amount = Number(account.uiAmountString ?? account.uiAmount ?? 0);
       if (!Number.isFinite(amount) || amount === 0) {
         if (account.amount) {
@@ -100,32 +89,27 @@ export const handler = async (event) => {
       return {
         address: account.address,
         amount,
-        percentOfSupply: Number(
-          ((amount / supply) * 100).toFixed(6)
-        )
+        percentOfSupply: supply > 0 ? Number(((amount / supply) * 100).toFixed(6)) : 0
       };
     });
 
     const top10 = largestTokenAccounts.slice(0, 10);
     const top10AccountsPercentOfSupply = Number(
-      top10.reduce((sum, account) => sum + account.percentOfSupply, 0)
-        .toFixed(4)
+      top10.reduce((sum, account) => sum + account.percentOfSupply, 0).toFixed(4)
     );
 
     let developerHolding = null;
 
-    if (devWallet) {
-      const accounts = await rpc("getTokenAccountsByOwner", [
-        devWallet,
-        { mint },
-        { encoding: "jsonParsed" }
-      ]);
+    if (devWallet && isSolanaAddress(devWallet)) {
+      try {
+        const accounts = await rpc("getTokenAccountsByOwner", [
+          devWallet,
+          { mint },
+          { encoding: "jsonParsed" }
+        ]);
 
-      const developerAmount = (accounts.value || []).reduce(
-        (sum, account) => {
-          const tokenAmount =
-            account.account?.data?.parsed?.info?.tokenAmount;
-          
+        const developerAmount = (accounts.value || []).reduce((sum, account) => {
+          const tokenAmount = account.account?.data?.parsed?.info?.tokenAmount;
           if (!tokenAmount) return sum;
 
           let tAmount = Number(tokenAmount.uiAmountString ?? tokenAmount.uiAmount ?? 0);
@@ -135,19 +119,18 @@ export const handler = async (event) => {
               tAmount = Number(tokenAmount.amount) / Math.pow(10, tDecimals);
             }
           }
-
           return sum + tAmount;
-        },
-        0
-      );
+        }, 0);
 
-      developerHolding = {
-        wallet: devWallet,
-        amount: developerAmount,
-        percentOfSupply: Number(
-          ((developerAmount / supply) * 100).toFixed(4)
-        )
-      };
+        developerHolding = {
+          wallet: devWallet,
+          amount: developerAmount,
+          percentOfSupply: supply > 0 ? Number(((developerAmount / supply) * 100).toFixed(4)) : 0
+        };
+      } catch (err) {
+        // Ignore dev wallet error if it fails so the rest of the data still loads
+        developerHolding = { wallet: devWallet, error: "Could not fetch dev wallet accounts" };
+      }
     }
 
     return json({
@@ -158,12 +141,9 @@ export const handler = async (event) => {
       top10Accounts: top10,
       largestTokenAccounts,
       developerHolding,
-      developerWalletProvided: Boolean(devWallet),
-      note: devWallet
-        ? "Developer holding is calculated for the supplied wallet. Verify that it belongs to the developer."
-        : "Developer holding is unknown because the developer wallet has not been identified.",
       source: "Solana RPC"
     });
+
   } catch (error) {
     return json({
       error: "Unable to analyze token holders.",

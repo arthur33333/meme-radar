@@ -1,153 +1,719 @@
-export const handler = async (event) => {
-  const headers = {
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store"
-  };
 
-  const json = (data, statusCode = 200) => ({
-    statusCode,
-    headers,
-    body: JSON.stringify(data)
-  });
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="google-site-verification" content="CngCRdITQGF-uqgsOLWGIaWpcrL_fG4uiTE-DZU_BnI">
+  <title>Meme Radar — Solana Meme Coin Tracker</title>
+  <meta name="description" content="Track new Solana meme tokens, prices, liquidity, trading volume, pair age and market activity with Meme Radar.">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="robots" content="index, follow">
 
-  const isSolanaAddress = (value) =>
-    typeof value === "string" &&
-    /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
-
-  try {
-    const params = event.queryStringParameters || {};
-    const mint = (params.address || "").trim();
-    const devWallet = (params.devWallet || "").trim();
-
-    if (!isSolanaAddress(mint)) {
-      return json({ error: "Invalid Solana token address.", received: mint }, 400);
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131c30;
+      --panel2: #192640;
+      --border: #283650;
+      --text: #edf3ff;
+      --muted: #9eacc5;
+      --green: #48e0a4;
+      --blue: #83a4ff;
+      --red: #ff7f8b;
+      --yellow: #ffd479;
     }
 
-    // Utilisation d'un RPC public fiable ou basculement possible
-    const rpcUrl = "https://api.mainnet-beta.solana.com";
+    * { box-sizing: border-box; }
 
-    const rpc = async (method, rpcParams) => {
-      const response = await fetch(rpcUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method,
-          params: rpcParams
-        })
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
+      line-height: 1.6;
+    }
+
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button, input { font: inherit; }
+
+    .container {
+      width: min(1200px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      background: #0b1020;
+    }
+
+    .header-inner {
+      min-height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 12px 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-size: 21px;
+      font-weight: 850;
+    }
+
+    .brand-icon {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, var(--green), var(--blue));
+      color: #081322;
+      font-size: 23px;
+    }
+
+    .button {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      background: var(--panel2);
+      color: var(--text);
+      font-weight: 750;
+      cursor: pointer;
+    }
+
+    .button-primary {
+      background: var(--green);
+      color: #071a16;
+      border-color: var(--green);
+    }
+
+    .hero { padding: 40px 0 20px; }
+
+    .eyebrow {
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 850;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 8px 0 12px;
+      font-size: clamp(32px, 5vw, 50px);
+      line-height: 1.12;
+      letter-spacing: -1.4px;
+    }
+
+    h2 { font-size: 21px; margin: 0; }
+    p { color: var(--muted); }
+
+    .muted { color: var(--muted); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin: 22px 0;
+    }
+
+    .stat, .token-card {
+      min-width: 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+    }
+
+    .stat { padding: 18px; }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .stat-value {
+      margin-top: 6px;
+      font-size: clamp(20px, 2.5vw, 28px);
+      font-weight: 850;
+      overflow-wrap: anywhere;
+    }
+
+    .green { color: var(--green); }
+    .red { color: var(--red); }
+    .blue { color: var(--blue); }
+    .yellow { color: var(--yellow); }
+
+    .section { margin: 30px 0; }
+
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .feed-status {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .token-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .token-card {
+      padding: 17px;
+      overflow: hidden;
+      transition: border-color .2s, transform .2s;
+    }
+
+    .token-card:hover {
+      border-color: #536b91;
+      transform: translateY(-2px);
+    }
+
+    .token-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      margin-bottom: 15px;
+    }
+
+    .token-logo {
+      width: 48px;
+      height: 48px;
+      flex: 0 0 48px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+    }
+
+    .token-name-wrap { min-width: 0; flex: 1; }
+
+    .token-name {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 850;
+      overflow-wrap: anywhere;
+    }
+
+    .token-symbol {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .change-badge {
+      flex: 0 0 auto;
+      border-radius: 8px;
+      padding: 4px 7px;
+      font-size: 12px;
+      font-weight: 850;
+      background: rgba(158,172,197,.1);
+      color: var(--muted);
+    }
+
+    .change-positive {
+      background: rgba(72,224,164,.12);
+      color: var(--green);
+    }
+
+    .change-negative {
+      background: rgba(255,127,139,.12);
+      color: var(--red);
+    }
+
+    .token-price {
+      font-size: 24px;
+      font-weight: 850;
+      overflow-wrap: anywhere;
+      margin: 5px 0 13px;
+    }
+
+    .token-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 13px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .metric-value {
+      font-weight: 750;
+      overflow-wrap: anywhere;
+      font-size: 14px;
+    }
+
+    .token-age {
+      margin: 12px 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .token-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin-top: 12px;
+    }
+
+    .token-actions a {
+      text-align: center;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 7px;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .token-actions a.primary-link {
+      background: var(--green);
+      color: #071a16;
+      border-color: var(--green);
+    }
+
+    .message {
+      border-radius: 10px;
+      padding: 13px 15px;
+      margin: 14px 0;
+      overflow-wrap: anywhere;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .message-error {
+      color: var(--red);
+      border-color: rgba(255,127,139,.35);
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 35px 18px;
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: 45px;
+      border-top: 1px solid var(--border);
+      padding: 25px 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 900px) {
+      .token-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 560px) {
+      .token-grid { grid-template-columns: 1fr; }
+      .stats { gap: 9px; }
+      .stat { padding: 13px; }
+      .panel { padding: 15px; }
+      .hero { padding-top: 28px; }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-icon">⌁</span>
+        <span>MEME RADAR</span>
+      </a>
+      <div>
+        <span class="feed-status" id="headerStatus">Connecting to market feed…</span>
+        <button class="button button-primary" id="refreshButton" type="button">
+          ↻ Refresh
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="eyebrow">Solana Meme Coin Monitor</div>
+      <h1>Spot the movement.</h1>
+      <p>
+        Track newly discovered Solana tokens, compare liquidity and trading
+        volume, monitor price changes, and explore token pairs in one dashboard.
+      </p>
+    </section>
+
+    <section class="stats" aria-label="Market statistics">
+      <div class="stat">
+        <div class="stat-label">Tokens in feed</div>
+        <div class="stat-value blue" id="statTokens">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Combined 24h volume</div>
+        <div class="stat-value" id="statVolume">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Positive movers</div>
+        <div class="stat-value green" id="statPositive">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Feed status</div>
+        <div class="stat-value yellow" id="statStatus">Loading</div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading">
+        <div>
+          <h2>Latest Solana Tokens</h2>
+          <div class="muted">Recently discovered token pairs</div>
+        </div>
+        <span class="feed-status" id="lastUpdated">Waiting for data…</span>
+      </div>
+
+      <div class="message" id="feedMessage" role="status">
+        Loading tokens from the market feed…
+      </div>
+
+      <div class="token-grid" id="tokenGrid">
+        <div class="empty-state">Loading token cards…</div>
+      </div>
+    </section>
+
+    <section class="section">
+      <p class="muted">
+        Market data is provided by DexScreener. Newly discovered tokens can be
+        volatile, and displayed data is not investment advice. Always verify
+        liquidity, contract details and trading activity before making a decision.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      Meme Radar · Solana token market monitor · Data refreshes automatically.
+    </div>
+  </footer>
+
+  <script>
+    "use strict";
+
+    const FEED_URL = "/.netlify/functions/latest-tokens";
+    const REFRESH_INTERVAL = 30000;
+
+    const grid = document.getElementById("tokenGrid");
+    const message = document.getElementById("feedMessage");
+    const refreshButton = document.getElementById("refreshButton");
+
+    let isRefreshing = false;
+
+    function safeNumber(value) {
+      if (value === null || value === undefined || value === "") return 0;
+      const n = Number(value);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function formatMoney(value) {
+      const n = safeNumber(value);
+
+      if (n === 0) return "$0";
+      if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+      if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
+      if (n >= 1e3) return "$" + (n / 1e3).toFixed(2) + "K";
+      if (n >= 1) return "$" + n.toLocaleString("en-US", {
+        maximumFractionDigits: 2
       });
+      if (n >= 0.01) return "$" + n.toFixed(4);
 
-      if (!response.ok) {
-        throw new Error(`Solana RPC HTTP error: ${response.status}`);
-      }
-
-      const payload = await response.json();
-      if (payload.error) {
-        throw new Error(payload.error.message || "Solana RPC request failed.");
-      }
-
-      return payload.result;
-    };
-
-    // Exécution séquentielle ou sécurisée pour éviter le rate-limiting du RPC public
-    let supplyResult, largestResult;
-    try {
-      supplyResult = await rpc("getTokenSupply", [mint]);
-      largestResult = await rpc("getTokenLargestAccounts", [mint]);
-    } catch (rpcErr) {
-      return json({ error: "RPC Connection Error", details: rpcErr.message }, 502);
+      return "$" + n.toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
     }
 
-    if (!supplyResult || !supplyResult.value) {
-      return json({ error: "Unable to retrieve token supply from RPC.", supplyResult }, 502);
+    function formatCompact(value) {
+      const n = safeNumber(value);
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+      if (n >= 1e3) return (n / 1e3).toFixed(2) + "K";
+      return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
     }
 
-    const val = supplyResult.value;
-    const decimals = Number(val.decimals || 0);
-    let supply = Number(val.uiAmountString ?? val.uiAmount);
+    function formatPercent(value) {
+      const n = safeNumber(value);
+      return (n > 0 ? "+" : "") + n.toFixed(2) + "%";
+    }
 
-    if (!Number.isFinite(supply) || supply <= 0) {
-      if (val.amount) {
-        supply = Number(val.amount) / Math.pow(10, decimals);
+    function formatAge(timestamp) {
+      const time = safeNumber(timestamp);
+      if (!time) return "Pair age unavailable";
+
+      const ageMs = Date.now() - time;
+      if (ageMs < 0) return "Recently created";
+
+      const minutes = Math.floor(ageMs / 60000);
+      if (minutes < 60) return minutes + " min ago";
+
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return hours + "h ago";
+
+      return Math.floor(hours / 24) + "d ago";
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    function safeHttpUrl(value) {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" ? url.href : "";
+      } catch {
+        return "";
       }
     }
 
-    if (!Number.isFinite(supply) || supply <= 0) {
-      return json({ error: "Invalid calculated supply.", rawSupply: val }, 502);
-    }
+    function normalizeToken(token) {
+      if (!token || typeof token !== "object") return null;
 
-    const largestAccountsList = largestResult?.value || [];
-    const largestTokenAccounts = largestAccountsList.map((account) => {
-      let amount = Number(account.uiAmountString ?? account.uiAmount ?? 0);
-      if (!Number.isFinite(amount) || amount === 0) {
-        if (account.amount) {
-          amount = Number(account.amount) / Math.pow(10, decimals);
-        }
-      }
+      const base = token.baseToken || token.token || {};
+      const address = base.address || token.address || token.tokenAddress || "";
+      if (!address) return null;
+
+      const change = token.priceChange || {};
+      const volume = token.volume || {};
+      const liquidity = token.liquidity || {};
+      const info = token.info || {};
+
+      const dexUrl = safeHttpUrl(token.url) ||
+        "https://dexscreener.com/solana/" + encodeURIComponent(address);
 
       return {
-        address: account.address,
-        amount,
-        percentOfSupply: supply > 0 ? Number(((amount / supply) * 100).toFixed(6)) : 0
+        name: base.name || token.name || "Unknown Token",
+        symbol: base.symbol || token.symbol || "UNKNOWN",
+        address,
+        price: token.priceUsd ?? token.price ?? null,
+        change24h: safeNumber(change.h24 ?? token.change24h),
+        volume24h: safeNumber(volume.h24 ?? token.volume24h),
+        liquidity: safeNumber(liquidity.usd ?? token.liquidityUsd),
+        marketCap: safeNumber(token.marketCap ?? token.fdv),
+        pairCreatedAt: safeNumber(token.pairCreatedAt),
+        image: safeHttpUrl(info.imageUrl || token.imageUrl || ""),
+        dexUrl,
+        pairAddress: token.pairAddress || "",
+        dexId: token.dexId || "Solana DEX"
       };
-    });
+    }
 
-    const top10 = largestTokenAccounts.slice(0, 10);
-    const top10AccountsPercentOfSupply = Number(
-      top10.reduce((sum, account) => sum + account.percentOfSupply, 0).toFixed(4)
-    );
+    function createTokenCard(token) {
+      const changeClass = token.change24h > 0
+        ? "change-positive"
+        : token.change24h < 0
+          ? "change-negative"
+          : "";
 
-    let developerHolding = null;
+      const changeText = formatPercent(token.change24h);
+      const image = token.image
+        ? `<img class="token-logo" src="${escapeHTML(token.image)}"
+             alt="" loading="lazy"
+             onerror="this.style.display='none'">`
+        : `<div class="token-logo" aria-hidden="true"></div>`;
 
-    if (devWallet && isSolanaAddress(devWallet)) {
+      const dexUrl = escapeHTML(token.dexUrl);
+      const address = escapeHTML(token.address);
+      const pairUrl = "https://dexscreener.com/solana/" +
+        encodeURIComponent(token.pairAddress || token.address);
+
+      return `
+        <article class="token-card">
+          <div class="token-top">
+            ${image}
+            <div class="token-name-wrap">
+              <h3 class="token-name">${escapeHTML(token.name)}</h3>
+              <div class="token-symbol">${escapeHTML(token.symbol)} · Solana</div>
+            </div>
+            <span class="change-badge ${changeClass}">${changeText}</span>
+          </div>
+
+          <div class="metric-label">Current price</div>
+          <div class="token-price">${formatMoney(token.price)}</div>
+
+          <div class="token-metrics">
+            <div>
+              <div class="metric-label">Liquidity</div>
+              <div class="metric-value">${formatMoney(token.liquidity)}</div>
+            </div>
+            <div>
+              <div class="metric-label">Volume 24h</div>
+              <div class="metric-value">${formatMoney(token.volume24h)}</div>
+            </div>
+            <div>
+              <div class="metric-label">Market cap / FDV</div>
+              <div class="metric-value">${formatMoney(token.marketCap)}</div>
+            </div>
+            <div>
+              <div class="metric-label">DEX</div>
+              <div class="metric-value">${escapeHTML(token.dexId)}</div>
+            </div>
+          </div>
+
+          <div class="token-age">
+            Pair age: ${formatAge(token.pairCreatedAt)}
+          </div>
+
+          <div class="metric-label">Token address</div>
+          <div class="metric-value" style="margin-top:4px; overflow-wrap:anywhere">
+            ${address.slice(0, 7)}…${address.slice(-5)}
+          </div>
+
+          <div class="token-actions">
+            <a class="primary-link" href="${dexUrl}"
+               target="_blank" rel="noopener noreferrer">View on DexScreener ↗</a>
+            <a href="${escapeHTML(pairUrl)}"
+               target="_blank" rel="noopener noreferrer">Open pair ↗</a>
+          </div>
+        </article>
+      `;
+    }
+
+    function showError(text) {
+      message.className = "message message-error";
+      message.textContent = text;
+      document.getElementById("headerStatus").textContent = "Feed error";
+      document.getElementById("statStatus").textContent = "Error";
+    }
+
+    async function refreshFeed() {
+      if (isRefreshing) return;
+
+      isRefreshing = true;
+      refreshButton.disabled = true;
+      refreshButton.textContent = "↻ Loading…";
+
       try {
-        const accounts = await rpc("getTokenAccountsByOwner", [
-          devWallet,
-          { mint },
-          { encoding: "jsonParsed" }
-        ]);
+        const response = await fetch(FEED_URL + "?_=" + Date.now(), {
+          method: "GET",
+          cache: "no-store",
+          headers: { "Accept": "application/json" }
+        });
 
-        const developerAmount = (accounts.value || []).reduce((sum, account) => {
-          const tokenAmount = account.account?.data?.parsed?.info?.tokenAmount;
-          if (!tokenAmount) return sum;
+        if (!response.ok) {
+          throw new Error("Feed returned HTTP " + response.status);
+        }
 
-          let tAmount = Number(tokenAmount.uiAmountString ?? tokenAmount.uiAmount ?? 0);
-          if (!Number.isFinite(tAmount) || tAmount === 0) {
-            const tDecimals = Number(tokenAmount.decimals || decimals);
-            if (tokenAmount.amount) {
-              tAmount = Number(tokenAmount.amount) / Math.pow(10, tDecimals);
-            }
-          }
-          return sum + tAmount;
-        }, 0);
+        const data = await response.json();
 
-        developerHolding = {
-          wallet: devWallet,
-          amount: developerAmount,
-          percentOfSupply: supply > 0 ? Number(((developerAmount / supply) * 100).toFixed(4)) : 0
-        };
-      } catch (err) {
-        // Ignore dev wallet error if it fails so the rest of the data still loads
-        developerHolding = { wallet: devWallet, error: "Could not fetch dev wallet accounts" };
+        if (data.error) {
+          throw new Error(data.error);
+        }
+
+        const rawTokens = Array.isArray(data)
+          ? data
+          : Array.isArray(data.tokens)
+            ? data.tokens
+            : Array.isArray(data.pairs)
+              ? data.pairs
+              : Array.isArray(data.data)
+                ? data.data
+                : [];
+
+        const tokens = rawTokens
+          .map(normalizeToken)
+          .filter(Boolean);
+
+        if (!tokens.length) {
+          grid.innerHTML = `
+            <div class="empty-state">
+              No tokens were returned. The feed responded, but no usable token
+              pairs were found.
+            </div>`;
+          document.getElementById("statTokens").textContent = "0";
+          document.getElementById("statVolume").textContent = "$0";
+          document.getElementById("statPositive").textContent = "0";
+          document.getElementById("statStatus").textContent = "Empty";
+          message.className = "message";
+          message.textContent = "The feed is reachable, but it contains no displayable tokens.";
+          document.getElementById("headerStatus").textContent = "No tokens";
+          document.getElementById("lastUpdated").textContent =
+            "Checked " + new Date().toLocaleTimeString();
+          return;
+        }
+
+        grid.innerHTML = tokens.map(createTokenCard).join("");
+
+        const totalVolume = tokens.reduce(
+          (sum, token) => sum + token.volume24h, 0
+        );
+        const positive = tokens.filter(token => token.change24h > 0).length;
+
+        document.getElementById("statTokens").textContent =
+          String(tokens.length);
+        document.getElementById("statVolume").textContent =
+          formatMoney(totalVolume);
+        document.getElementById("statPositive").textContent =
+          String(positive);
+        document.getElementById("statStatus").textContent = "Live";
+        document.getElementById("statStatus").className = "stat-value green";
+        document.getElementById("headerStatus").textContent =
+          "Live · " + tokens.length + " tokens";
+        document.getElementById("lastUpdated").textContent =
+          "Updated " + new Date().toLocaleTimeString();
+
+        message.className = "message";
+        message.textContent =
+          "Showing " + tokens.length +
+          " token pairs. Automatically refreshing every 30 seconds.";
+
+      } catch (error) {
+        console.error("Meme Radar feed error:", error);
+
+        showError(
+          "Could not load the token feed. Please try Refresh in a moment. " +
+          (error.message || "")
+        );
+
+        if (!grid.children.length) {
+          grid.innerHTML = `
+            <div class="empty-state">
+              The token feed is temporarily unavailable. Please refresh the page.
+            </div>`;
+        }
+      } finally {
+        isRefreshing = false;
+        refreshButton.disabled = false;
+        refreshButton.textContent = "↻ Refresh";
       }
     }
 
-    return json({
-      tokenAddress: mint,
-      supply,
-      decimals,
-      top10AccountsPercentOfSupply,
-      top10Accounts: top10,
-      largestTokenAccounts,
-      developerHolding,
-      source: "Solana RPC"
-    });
+    refreshButton.addEventListener("click", refreshFeed);
 
-  } catch (error) {
-    return json({
-      error: "Unable to analyze token holders.",
-      details: error.message || "Unknown error"
-    }, 502);
-  }
-};
+    refreshFeed();
+    setInterval(refreshFeed, REFRESH_INTERVAL);
+  </script>
+</body>
+</html>
